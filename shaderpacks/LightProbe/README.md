@@ -1,10 +1,10 @@
-# Principia LightProbe
+# LightProbe
 
 Minecraft Java Edition 1.21.1、NeoForge、Iris 向けの**診断専用**シェーダーパック。石壁などの不透明な地形面を、描画時のブロック光と天空光に応じて色分けする。光漏れの修正、影の追加、ワールドの光量変更は行わない。
 
 ## 使い方
 
-1. Iris を導入した検証用インスタンスの `shaderpacks` に `Principia-LightProbe` フォルダーをコピーする。直下に `shaders` がある状態で Iris から選ぶ。
+1. Iris を導入した検証用インスタンスの `shaderpacks` に `LightProbe` フォルダーをコピーする。直下に `shaders` がある状態で Iris から選ぶ。
 2. [三階建ての試験](../../docs/lighting.md)で中央階の照明だけを切り替え、外壁を同じ視点から観察する。
 3. 初期表示では赤がブロック光、青が天空光、紫が両方、黒が両方ともゼロに近い面を示す。Iris のパック設定で片方だけの白黒表示に切り替えられる。終了後は通常のパックに戻す。
 

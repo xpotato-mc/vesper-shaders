@@ -1,0 +1,2 @@
+rootProject.name = 'vesper-shaders'
+include 'lighting'

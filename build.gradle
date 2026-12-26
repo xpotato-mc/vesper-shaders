@@ -1,0 +1,16 @@
+plugins { id 'base' }
+subprojects {
+    apply plugin: 'java-library'
+    group = 'dev.xpotato.mc.vesper'
+    java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+}
+tasks.register('lightProbe', Zip) {
+    from 'shaderpacks/LightProbe'
+    archiveFileName = 'LightProbe.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+assemble.dependsOn lightProbe
+check.dependsOn ':lighting:check'

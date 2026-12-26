@@ -4,7 +4,7 @@
 
 ## 検証済みの範囲
 
-[FlashPool](../lighting/src/main/java/dev/xpotato/mc/lighting/FlashPool.java) はクライアント用の時間・座標管理の試作。Minecraft、Iris、個別 MOD とは未接続。[LightProbe](../shaderpacks/Principia-LightProbe/README.md) の表示にも加算しない。
+[FlashPool](../lighting/src/main/java/dev/xpotato/mc/lighting/FlashPool.java) はクライアント用の時間・座標管理の試作。Minecraft、Iris、個別 MOD とは未接続。[LightProbe](../shaderpacks/LightProbe/README.md) の表示にも加算しない。
 
 - 同じイベントを複数の描画パスやサーバーの応答から二重登録しない。受理した ID は1秒保持する。1秒間に128件を受理したら、最古の ID が期限を迎えるまで追加の照明を見送る。
 - 光源は同時16個。満杯なら追加を見送る。フレームごとの全エンティティ走査やチャンクの光量更新を行わない。
