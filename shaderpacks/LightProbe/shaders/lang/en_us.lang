@@ -1,0 +1,4 @@
+option.PROBE_CHANNEL=Light channels
+value.PROBE_CHANNEL.0=Block red / sky blue
+value.PROBE_CHANNEL.1=Block only (grayscale)
+value.PROBE_CHANNEL.2=Sky only (grayscale)

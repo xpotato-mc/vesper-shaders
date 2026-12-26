@@ -1,0 +1,4 @@
+option.PROBE_CHANNEL=光量の表示
+value.PROBE_CHANNEL.0=赤がブロック光、青が天空光
+value.PROBE_CHANNEL.1=ブロック光のみ（白黒）
+value.PROBE_CHANNEL.2=天空光のみ（白黒）

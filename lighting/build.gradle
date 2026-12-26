@@ -1,0 +1,12 @@
+sourceSets {
+    contract {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+tasks.register('contractTest', JavaExec) {
+    dependsOn contractClasses
+    classpath = sourceSets.contract.runtimeClasspath
+    mainClass = 'dev.xpotato.mc.lighting.FlashTest'
+}
+check.dependsOn contractTest
