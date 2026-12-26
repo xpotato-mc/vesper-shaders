@@ -39,6 +39,7 @@ public final class FlashTest {
             new Flash(1,0,80,Double.NaN,0,0,2,1,1,1);
             throw new AssertionError();
         } catch (IllegalArgumentException expected) {}
+        FrameTest.run();
         System.out.println("XP_FLASH_OK");
     }
 }
