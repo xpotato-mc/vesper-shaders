@@ -9,3 +9,7 @@ option.VESPER_STAR_LAYERS=星の描画層
 option.VESPER_STAR_LAYERS.comment=増やすほど暗い星まで描きます。明るい星の位置は変わりません。
 option.VESPER_SKY_SAMPLES=太陽・月の輪郭
 option.VESPER_SKY_SAMPLES.comment=太陽や月の縁で使うサンプル数です。食の境界も滑らかになります。
+option.VESPER_CLOUD_STEPS=雲の描画ステップ
+option.VESPER_SHAFT_STEPS=光の筋のサンプル数
+option.shadowMapResolution=影の解像度
+option.shadowDistance=影の距離

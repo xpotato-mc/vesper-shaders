@@ -1,0 +1,69 @@
+#if VESPER_CLOUD_STEPS > 0
+// Periodic lattice. The two wind components travel exactly one
+// tile per hour. Repeating the field every 3600 s avoids a
+// jump when the frame timer wraps, even in a paused world.
+float vesperCloudNoise(vec2 p) {
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 cells = mod(floor(p).xxyy + vec4(0, 1, 0, 1), 64.0);
+    vec4 n = cells.xyxy + cells.zzww * 71.0;
+    n = fract(n * 0.1031);
+    n *= n + 33.33;
+    n = fract(n * (n + n));
+    return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y);
+}
+
+float vesperCloudBody(vec2 p) {
+    return 0.57 * vesperCloudNoise(p) +
+           0.26 * vesperCloudNoise(vec2(2*p.x-p.y, p.x+2*p.y) + 11.3) +
+           0.17 * vesperCloudNoise(5.0*p + 7.7);
+}
+
+// Integrate a bounded cloud slab front to back. A second, coarser sample
+// toward the sun estimates how much light reaches each billow.
+vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
+                  vec3 camera, float time, float rain) {
+    const float bottom = 192.0;
+    const float depth = 46.0;
+    float low = max(0.0, (camera.y - bottom) / depth);
+    if (low >= 1.0) return sky;
+    float day = smoothstep(-0.14, 0.16, sun.y) * sqrt(max(0.0, 1.0-eclipse));
+    float dusk = exp2(-30.0*sun.y*sun.y) * (1.0-eclipse);
+    float glow = pow(max(dot(ray, sun), 0.0), 14.0);
+    vec3 shade = mix(vec3(0.058,0.076,0.120), vec3(0.56,0.67,0.81), day);
+    vec3 direct = mix(vec3(0.022,0.030,0.042), vec3(0.54,0.47,0.34), day);
+    direct = mix(direct, vec3(0.88,0.36,0.12), dusk);
+    shade *= 1.0 - 0.34 * rain;
+    direct *= (1.0 + 0.55 * glow) * (1.0 - 0.67 * rain);
+    vec2 drift = vec2(64.0, -64.0) * (time / 3600.0);
+    vec2 origin = mod(camera.xz,8192.0) / 128.0 - drift;
+    vec2 slope = ray.xz / (128.0 * ray.y);
+    float stepSize = (1.0-low) / float(VESPER_CLOUD_STEPS);
+    float optical = stepSize * 6.0 / max(0.28, ray.y);
+    vec3 light = vec3(0.0);
+    float transmission = 1.0;
+    for (int i=0; i<VESPER_CLOUD_STEPS; ++i) {
+        float h = low + (float(i)+0.5)*stepSize;
+        // Collapse far slices toward their mean to suppress horizon banding.
+        float sampleHeight = mix(0.5*(1.0+low), h, smoothstep(0.10, 0.63, ray.y));
+        vec2 p = origin + (bottom + sampleHeight*depth - camera.y)*slope;
+        float profile = 0.24 * (h-0.34)*(h-0.34) + 0.12 * smoothstep(0.68,1.0,h);
+        float body = vesperCloudBody(p);
+        float edge = body - profile + 0.24*rain - 0.49;
+        if (edge < -0.10) continue;
+        edge += 0.125 * (vesperCloudNoise(11.0*p + h*2.0)-0.5);
+#if VESPER_CLOUD_STEPS >= 5
+        edge += 0.060 * (vesperCloudNoise(29.0*p - h*4.0)-0.5);
+#endif
+        float density = smoothstep(-0.015, 0.19, edge);
+        float alpha = 1.0 - exp2(-optical*density);
+        float occlusion = vesperCloudBody(p + 0.23*sun.xz);
+        float irradiance = clamp(0.45 + 0.73*h + 2.7*(body-occlusion) - 0.44*density, 0.0, 1.0);
+        light += transmission * alpha * (shade + direct * irradiance);
+        transmission *= 1.0-alpha;
+        if (transmission<0.015) break;
+    }
+    float haze = smoothstep(0.055,0.30,ray.y);
+    return mix(sky, light + sky * transmission, haze);
+}
+#endif

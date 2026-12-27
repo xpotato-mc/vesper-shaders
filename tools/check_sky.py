@@ -113,13 +113,39 @@ def linked(vertex, fragment):
         gl('DeleteProgram', None, c_uint)(program)
 
 
+def expand(source):
+    return re.sub(r'^#include "/(lib/[a-z]+[.]glsl)"$', lambda m: (ROOT/m[1]).read_text(encoding='utf8'),
+                  source, flags=re.MULTILINE)
+
+
+def check_world():
+    shaders = ROOT / "world0"
+    profiles = [s for s in (ROOT/'shaders.properties').read_text().splitlines() if s.startswith('profile.')]
+    assert len(profiles)==4
+    for profile in profiles + ['custom=VESPER_CLOUD_STEPS:0 VESPER_SHAFT_STEPS:4']:
+        options = dict(kv.split(':') for kv in profile.split('=')[1].split())
+        for vs in sorted(shaders.glob('*.vsh')):
+            sources = []
+            for path in [vs, vs.with_suffix('.fsh')]:
+                source = expand(path.read_text())
+                for key, value in options.items():
+                    pattern = rf'^(#define {key} |const (?:int|float) {key} = )[0-9.]+'
+                    source = re.sub(pattern, lambda m:m[1]+value, source, flags=re.MULTILINE)
+                sources.append(source)
+            try:
+                with linked(*sources):
+                    pass
+            except RuntimeError as exc:
+                raise RuntimeError(f"{profile} {vs.stem}") from exc
+    print('Vesper world programs linked for four profiles and a cloud-free override')
+
+
 def sources(layers, samples):
-    library = (ROOT / 'lib/sky.glsl').read_text(encoding='utf8')
     programs = [(ROOT / f'world0/gbuffers_skybasic.{ext}').read_text(encoding='utf8')
                 for ext in ('vsh', 'fsh')]
     if '#include "/lib/sky.glsl"' not in programs[1]:
         raise ValueError("Missing /lib/sky.glsl in sky fragment program")
-    programs = [code.replace('#include "/lib/sky.glsl"', library) for code in programs]
+    programs = [expand(code) for code in programs]
     for option, value in [('VESPER_STAR_LAYERS', layers), ('VESPER_SKY_SAMPLES', samples)]:
         pattern = re.compile(rf'^(\s*#define\s+{option}\s+)\d+\b', re.MULTILINE)
         if not any(pattern.search(p) for p in programs):
@@ -205,6 +231,7 @@ def main():
     args = parser.parse_args()
     size = (960, 540) if args.render_dir else (1, 1)
     with context(*size):
+        check_world()
         vs, fs = sources(2, 2)
         # Test both the pass-through path and Iris stage macros without relying on a game installation.
         with linked(vs, fs.replace("#define VESPER_SKY\n", "")):

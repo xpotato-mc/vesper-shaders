@@ -9,3 +9,7 @@ option.VESPER_STAR_LAYERS=Star layers
 option.VESPER_STAR_LAYERS.comment=Higher values add fainter stars without moving the bright ones.
 option.VESPER_SKY_SAMPLES=Sun and Moon samples
 option.VESPER_SKY_SAMPLES.comment=Smooth the discs and eclipse edges with extra samples.
+option.VESPER_CLOUD_STEPS=Cloud steps
+option.VESPER_SHAFT_STEPS=Light shaft samples
+option.shadowMapResolution=Shadow resolution
+option.shadowDistance=Shadow distance

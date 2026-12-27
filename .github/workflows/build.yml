@@ -29,8 +29,9 @@ jobs:
           sudo apt-get install -y libegl1 libgl1-mesa-dri libegl-mesa0 libgl1
           python3 tools/check_sky.py --render-dir build/views
           python3 tests/sky_geometry.py
+          python3 tests/surface.py
           unzip -t build/distributions/Vesper.zip
-          for file in world0/gbuffers_skybasic.{vsh,fsh} lib/sky.glsl shaders.properties lang/{en_us,ja_jp}.lang; do
+          for file in world0/{gbuffers_skybasic,gbuffers_water,gbuffers_weather,gbuffers_terrain,composite,shadow}.{vsh,fsh} lib/{sky,clouds,shade,wind,water}.glsl block.properties shaders.properties lang/{en_us,ja_jp}.lang; do
             unzip -Z1 build/distributions/Vesper.zip | grep -Fx "shaders/$file"
           done
       - uses: actions/upload-artifact@v4
