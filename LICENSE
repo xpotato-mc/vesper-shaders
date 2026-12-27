@@ -1,0 +1,28 @@
+Vesper
+Copyright (c) 2026 Xpotato1024. All rights reserved.
+Official project: https://github.com/xpotato-mc/vesper-shaders
+
+You may download, install and run official builds on clients and servers.
+You may build and modify the source and textures privately for your own use and testing.
+
+Modpack exception
+You may include either or both unmodified official release ZIPs in a Minecraft modpack
+that combines Vesper with other mods or packs for a playable installation. This
+includes manifest-based packs and bundled downloads. Keep the original
+filename and all notices. In the pack description or bundled credits,
+clearly display the following attribution and link:
+
+Vesper by Xpotato1024
+https://github.com/xpotato-mc/vesper-shaders
+
+Do not obscure the origin, imply endorsement or charge separately for
+Vesper. Standalone reuploads, mirrors, repackaged copies, modified builds
+and nominal packs whose primary purpose is redistribution of Vesper are
+outside this permission. Link to an official release instead.
+
+Official distribution services selected by the author may host and serve
+the author's submissions under their applicable terms. All other rights
+in the author's work are reserved. Third-party materials, including
+Minecraft content and the Gradle wrapper, retain their respective rights
+and licenses. This notice does not restrict rights granted by law.
+Provided as is, without warranty to the extent permitted by law.

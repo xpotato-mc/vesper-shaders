@@ -123,12 +123,17 @@ def check_world():
     profiles = [s for s in (ROOT/'shaders.properties').read_text().splitlines() if s.startswith('profile.')]
     assert len(profiles)==4
     for profile in profiles + ['custom=VESPER_CLOUD_STEPS:0 VESPER_SHAFT_STEPS:4']:
-        options = dict(kv.split(':') for kv in profile.split('=')[1].split())
+        options = [kv.partition(':') for kv in profile.split('=')[1].split()]
         for vs in sorted(shaders.glob('*.vsh')):
             sources = []
             for path in [vs, vs.with_suffix('.fsh')]:
                 source = expand(path.read_text())
-                for key, value in options.items():
+                for key, sep, value in options:
+                    if not sep:
+                        name = key.lstrip('!')
+                        flag = '' if key.startswith('!') else '#define ' + name
+                        source = re.sub(rf'^(?://)?#define {name}$', flag, source, flags=re.MULTILINE)
+                        continue
                     pattern = rf'^(#define {key} |const (?:int|float) {key} = )[0-9.]+'
                     source = re.sub(pattern, lambda m:m[1]+value, source, flags=re.MULTILINE)
                 sources.append(source)

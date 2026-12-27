@@ -15,11 +15,14 @@ tasks.register('lightProbe', Zip) {
 assemble.dependsOn lightProbe
 check.dependsOn ':lighting:check'
 
-tasks.register('vesper', Zip) {
-    from 'shaderpacks/Vesper'
-    archiveFileName = 'Vesper.zip'
-    destinationDirectory = layout.buildDirectory.dir('distributions')
-    preserveFileTimestamps = false
-    reproducibleFileOrder = true
+['Shaders':'shaderpacks/Vesper', 'Particles':'resourcepacks/Vesper-Particles'].each { kind, sourceDir ->
+    def bundle = tasks.register(kind == 'Shaders' ? 'vesper' : 'vesperParticles', Zip) {
+        from sourceDir
+        from 'LICENSE'
+        archiveFileName = "Vesper-${kind}-v${project.vesperVersion}-mc${project.minecraftVersion}.zip"
+        destinationDirectory = layout.buildDirectory.dir('distributions')
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+    assemble.dependsOn bundle
 }
-assemble.dependsOn vesper

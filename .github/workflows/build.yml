@@ -12,7 +12,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: ./gradlew --no-daemon clean check lightProbe vesper
+      - run: ./gradlew --no-daemon clean check lightProbe vesper vesperParticles
       - run: |
           unzip -t build/distributions/LightProbe.zip
           for file in gbuffers_terrain_solid.{vsh,fsh} shaders.properties lang/{en_us,ja_jp}.lang; do
@@ -30,14 +30,16 @@ jobs:
           python3 tools/check_sky.py --render-dir build/views
           python3 tests/sky_geometry.py
           python3 tests/surface.py
-          unzip -t build/distributions/Vesper.zip
-          for file in world0/{gbuffers_skybasic,gbuffers_water,gbuffers_weather,gbuffers_terrain,composite,shadow}.{vsh,fsh} lib/{sky,clouds,shade,wind,water}.glsl block.properties shaders.properties lang/{en_us,ja_jp}.lang; do
-            unzip -Z1 build/distributions/Vesper.zip | grep -Fx "shaders/$file"
+          python3 tests/distributions.py
+          unzip -t build/distributions/Vesper-Particles-*.zip
+          unzip -t build/distributions/Vesper-Shaders-*.zip
+          for file in world0/{gbuffers_skybasic,gbuffers_water,gbuffers_weather,gbuffers_terrain,deferred,composite,composite1,shadow}.{vsh,fsh} lib/{sky,clouds,shade,wind,water}.glsl block.properties shaders.properties lang/{en_us,ja_jp}.lang; do
+            unzip -Z1 build/distributions/Vesper-Shaders-*.zip | grep -Fx "shaders/$file"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: Vesper-sky
           path: |
-            build/distributions/Vesper.zip
+            build/distributions/Vesper-*.zip
             build/views/*.png
           if-no-files-found: error

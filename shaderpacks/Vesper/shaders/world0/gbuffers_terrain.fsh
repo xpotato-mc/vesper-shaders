@@ -1,6 +1,6 @@
 #version 330 compatibility
 #include "/lib/shade.glsl"
-#include "/lib/water.glsl"
+#include "/lib/options.glsl"
 uniform sampler2D gtexture, lightmap;
 uniform vec3 cameraPosition, sunPosition, fogColor;
 uniform mat4 gbufferModelViewInverse;
@@ -11,15 +11,27 @@ in vec2 uv, lm;
 in vec4 tint;
 in vec3 pos, norm;
 flat in int material;
-/* RENDERTARGETS: 0 */
+/* RENDERTARGETS: 0,2 */
 layout(location=0) out vec4 color;
+layout(location=1) out vec4 film;
+uniform int isEyeInWater;
 
+#include "/lib/light.glsl"
 float filteredShadow(vec3 p,vec3 n) {
     vec3 coord=shadowCoord(p+n*(1.2*shadowDistance/float(shadowMapResolution)));
+#ifdef VESPER_SOFT
+    float soft=0.;
+    for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+        float weight=float((2-abs(i))*(2-abs(j)));
+        soft+=weight*litAt(coord+vec3(vec2(i,j)*1.22/float(shadowMapResolution),0),.00012);
+    }
+    return mix(soft/16.,1.,smoothstep(.78,1.,length(p)/shadowDistance));
+#else
     vec2 d=vec2(.55,-.55)/float(shadowMapResolution);
     float lit=litAt(coord+vec3(d.xx,0),.00012)+litAt(coord+vec3(d.xy,0),.00012)
              +litAt(coord+vec3(d.yx,0),.00012)+litAt(coord+vec3(d.yy,0),.00012);
     return mix(.25*lit,1.0,smoothstep(.78,1.0,length(p)/shadowDistance));
+#endif
 }
 
 void main(){
@@ -29,19 +41,51 @@ void main(){
     vec3 sun=normalize(mat3(gbufferModelViewInverse)*sunPosition);
     float day=smoothstep(.015,.18,sun.y)*(1.0-.85*rainStrength);
     float direct=day*smoothstep(.42,.96,lm.y)*(1.0-.7*smoothstep(.5,.97,lm.x));
-    vec3 rgb=tex.rgb*texture(lightmap,lm).rgb;
-    if (direct>.001) {
-        float light=filteredShadow(pos,n)*max(dot(n,sun),0.0);
-        rgb*=mix(vec3(1),vec3(.64,.69,.76)+vec3(.44,.37,.28)*light,direct);
+    vec3 light=texture(lightmap,lm).rgb;
+    float lit=1.;
+#ifdef VESPER_SHADOWS
+    if(direct>.001) lit=filteredShadow(pos,n);
+#endif
+    float cosine=max(dot(n,sun),0.);
+#ifdef VESPER_LIGHTING
+    vec3 ambient=vec3(.64,.72,.84);
+    vec3 beam=mix(vec3(1.,.55,.27),vec3(.78,.69,.54),smoothstep(0.,.52,sun.y));
+    light*=mix(vec3(1.),ambient+beam*lit*cosine,direct);
+    float night=(1.-smoothstep(-.15,.08,sun.y))*(1.-smoothstep(.08,.72,lm.x));
+    light*=mix(1.,VESPER_NIGHT,night* smoothstep(.08,.8,lm.y));
+#else
+    light*=mix(vec3(1),vec3(.64,.69,.76)+vec3(.44,.37,.28)*lit*cosine,direct);
+#endif
+#ifdef VESPER_LEAVES
+    if(material==10004){
+        float back=pow(max(dot(normalize(pos),sun),0.),4.);
+        light+=vec3(.47,.56,.19)*direct*(.25+.75*back)*(.38+.62*lit)*(1.-.7*cosine);
     }
-    if (biome_precipitation==1 && wetness>.01 && n.y>.98 && lm.y>.90 && (material<10000 || material>10004)) {
-        vec2 xz=pos.xz+cameraPosition.xz;
-        float basin=sin(xz.x*1.6+sin(xz.y*1.8))+sin(xz.y*2.3+.7*xz.x)+.4*sin(dot(xz,vec2(3.8,-3.2)));
-        float pool=smoothstep(1.85,2.2,basin+wetness*1.18)*smoothstep(.90,.965,lm.y)*wetness;
-        vec3 wave=normalize(mix(n,vesperWave(xz,frameTimeCounter),.24));
-        vec3 ray=normalize(pos);
-        float edge=pow(1.0-clamp(dot(-ray,wave),0.0,1.0),4.0);
-        rgb=mix(rgb*(1.0-.16*pool),vesperReflection(ray,wave,sun,rainStrength),pool*(.18+.54*edge));
+#endif
+#ifdef VESPER_HAND
+    if(dot(pos,pos)<156.){
+        vec3 lamp=max(handLamp(heldItemId,heldBlockLightValue,pos,n,1.),
+                      handLamp(heldItemId2,heldBlockLightValue2,pos,n,-1.));
+        light+=lamp*max(vec3(0),1.07-light);
     }
-    color=vec4(mix(rgb,fogColor,smoothstep(.64,1.0,length(pos)/far)),tex.a);
+#endif
+#ifdef VESPER_CAUSTICS
+    // The first shadow caster must be water. This works on either side of the surface.
+    if(day>.01 && lm.y>.08 && cosine>.0 && length(pos)<min(64.,shadowDistance*.78)){
+        vec3 s=shadowCoord(pos+n*.04);
+        if(all(lessThan(abs(s-.5),vec3(.499))) && texture(shadowcolor0,s.xy).g>.5 &&
+           texture(shadowtex0,s.xy).r<s.z-.00002 && litAt(s,.0003)>.5){
+            float fade=day*cosine*smoothstep(.05,.84,lm.y)*(1.-smoothstep(42.,64.,length(pos)));
+            light+=vec3(.41,.58,.57)*fade*causticLace(pos+cameraPosition,sun);
+        }
+    }
+#endif
+    vec3 rgb=tex.rgb*light;
+    film=vec4(0);
+    if (biome_precipitation==1 && isEyeInWater==0 && wetness>.001 && n.y>.98 && lm.y>.88 && (material<10000 || material>10004)) {
+        float wet=smoothstep(.88,.965,lm.y)*smoothstep(.0,.78,wetness);
+        float meters=min(254.99,length(pos));
+        film=vec4(wet,floor(meters)/255.0,fract(meters),1);
+    }
+    color=vec4(aerial(rgb,pos,sun),tex.a);
 }

@@ -5,6 +5,7 @@
 // Radii are angular chord lengths. Using length(a-b) keeps small separations
 // accurate even on drivers where acos(dot(a,b)) rounds to zero.
 const float vesperSunRadius = 0.00465;
+#define VESPER_MOON_SCALE 4.0 // [1.0 2.0 3.0 4.0 5.0 6.0 8.0]
 const float vesperMoonRadius = 0.00488;
 const float vesperPi = 3.14159265;
 
@@ -86,12 +87,12 @@ float vesperLunarAlbedo(vec2 p) {
          + 0.075 * (1.0 - smoothstep(0.005, 0.035, crater));
 }
 
-vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast,
+vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float displayRadius,
                  vec3 lunarNorth, float edge) {
     float ds = length(ray - sun);
     float dm = length(ray - moon);
     float sunlight = 1.0 - smoothstep(vesperSunRadius - edge, vesperSunRadius + edge, ds);
-    float moonMask = 1.0 - smoothstep(vesperMoonRadius - edge, vesperMoonRadius + edge, dm);
+    float moonMask = 1.0 - smoothstep(displayRadius - edge, displayRadius + edge, dm);
     float limb = sqrt(max(0.0, 1.0 - (ds * ds) / (vesperSunRadius * vesperSunRadius)));
     vec3 solarColor = mix(vec3(1.0, 0.91, 0.60), vec3(1.0, 0.98, 0.89),
                           smoothstep(0.0, 0.20, sun.y)) * (0.95 + 0.05 * limb);
@@ -99,7 +100,7 @@ vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast,
     // Subtracting masks avoids a spurious annulus at exact alignment.
     vec3 result = mix(sky, solarColor, max(0.0, sunlight - moonMask));
     if (moonMask > 0.0) {
-        vec3 tangent = (ray - dot(ray, moon) * moon) / vesperMoonRadius;
+        vec3 tangent = (ray - dot(ray, moon) * moon) / displayRadius;
         float z = sqrt(max(0.0, 1.0 - dot(tangent, tangent)));
         vec3 normal = tangent - moon * z;
         float mu = dot(normal, sun);
@@ -126,6 +127,8 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     float pixel = max(0.000001, max(length(dx), length(dy)));
     vec3 sun = normalize(worldSun), moon = normalize(worldMoon);
     float cover = vesperSolarCoverage(sun, moon);
+    // Preserve eclipse geometry close to conjunction.
+    float displayRadius = vesperMoonRadius * mix(1.0, VESPER_MOON_SCALE, smoothstep(0.10, 0.42, length(sun - moon)));
     float daylight = smoothstep(-0.17, 0.12, sun.y);
     float clearDay = daylight * sqrt(max(0.0, 1.0 - cover));
     float horizon = exp2(-5.3 * max(0.0, ray.y));
@@ -139,13 +142,13 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     sky = mix(sky, vec3(1.0, 0.463, 0.182), twilight * horizon * (0.16 + 0.79 * towardsSun));
     sky += vec3(0.42, 0.32, 0.19) * clearDay * exp2(-8.5 * ds);
     sky += vec3(0.45, 0.52, 0.63) * smoothstep(0.94, 1.0, cover)
-         * exp2(-100.0 * ds) * smoothstep(vesperMoonRadius, vesperMoonRadius + pixel, dm);
+         * exp2(-100.0 * ds) * smoothstep(displayRadius, displayRadius + pixel, dm);
     float rain = clamp(rainStrength, 0.0, 1.0);
     float starlight = (1.0 - smoothstep(0.0, 0.44, clearDay)) * visible * (1.0 - rain);
     if (starlight > 0.001) sky += starlight * vesperStars(worldToStars * ray, pixel);
 
     // Expensive surface shading is restricted to pixels touching either disc.
-    if (min(ds, dm) <= vesperMoonRadius + 2.0 * pixel && visible > 0.0) {
+    if (min(ds, dm) <= displayRadius + 2.0 * pixel && visible > 0.0) {
         vec3 axis = abs(moon.z) < 0.999 ? vec3(0,0,1) : vec3(0,1,0);
         vec3 east = normalize(cross(axis, moon));
         vec3 north = cross(moon, east);
@@ -156,7 +159,7 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
             int j = (3 * i + VESPER_SKY_SAMPLES / 2) % VESPER_SKY_SAMPLES;
             vec2 sub = (vec2(i, j) + 0.5) / float(VESPER_SKY_SAMPLES) - 0.5;
             vec3 sampleRay = normalize(ray + dx * sub.x + dy * sub.y);
-            sum += vesperDiscs(sky, sampleRay, sun, moon, east, north, edge);
+            sum += vesperDiscs(sky, sampleRay, sun, moon, east, displayRadius, north, edge);
         }
         sky = mix(sky, sum / float(VESPER_SKY_SAMPLES), visible);
     }

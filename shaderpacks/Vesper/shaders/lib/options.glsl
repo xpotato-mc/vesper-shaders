@@ -1,0 +1,17 @@
+#define VESPER_LIGHTING
+#define VESPER_NIGHT 0.80 // [0.55 0.65 0.70 0.75 0.80 0.85 0.90 1.00]
+#define VESPER_SHADOWS
+#define VESPER_SOFT
+#define VESPER_LEAVES
+#define VESPER_HAND
+#define VESPER_HAZE
+#define VESPER_WATER
+#define VESPER_FRESNEL
+//#define VESPER_WATER_SSR
+#define VESPER_CAUSTICS
+#define VESPER_AO
+//#define VESPER_GI
+#define VESPER_SAMPLES 6 // [4 6 8 12 16]
+#define VESPER_BLOOM
+#define VESPER_TONE
+#define VESPER_SHAFTS

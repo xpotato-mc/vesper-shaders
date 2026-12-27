@@ -1,5 +1,6 @@
 #version 330 compatibility
 #define VESPER_SKY
+#include "/lib/options.glsl"
 #define VESPER_STAR_LAYERS 2 // [1 2 3 4]
 #define VESPER_SKY_SAMPLES 2 // [1 2 4 8]
 #define VESPER_CLOUD_STEPS 5 // [0 3 5 8 12]
@@ -50,6 +51,10 @@ void main() {
         float eclipse = vesperSolarCoverage(sun, moon);
         color = vesperClouds(color, ray, sun, eclipse, cameraPosition, frameTimeCounter, rainStrength);
     }
+#endif
+    if(isEyeInWater==1) visible=smoothstep(.60,.77,ray.y);
+#ifdef VESPER_LIGHTING
+    color*=mix(VESPER_NIGHT,1.,max(smoothstep(-.16,.08,sun.y),smoothstep(.18,.65,max(color.b,color.r))));
 #endif
     skyColor = vec4(mix(fogColor, color, visible), 1.0);
 #else
