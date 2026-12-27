@@ -2,9 +2,9 @@
 
 [![Release](https://img.shields.io/github/v/release/xpotato-mc/vesper-shaders)](https://github.com/xpotato-mc/vesper-shaders/releases/latest) [![Vesper](https://github.com/xpotato-mc/vesper-shaders/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/xpotato-mc/vesper-shaders/actions/workflows/build.yml) [![Iris](https://img.shields.io/badge/Iris-Minecraft_Java_1.21.1-44547a)](https://irisshaders.dev/) [![License](https://img.shields.io/badge/License-All_Rights_Reserved-555)](LICENSE)
 
-![夕焼けの残る港。桟橋のランタンの先に、窓明かりがともる街が見える](docs/images/pier.jpg)
+![夜の集合住宅。灯りがともった部屋と暗い部屋が階ごとに並ぶ](docs/images/night.jpg)
 
-Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。夕暮れの雲が水面に映り、日が落ちると建物の窓や桟橋の灯りが浮かび上がります。
+Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。同じ建物でも、灯りのついた部屋には家具が浮かび、隣の空き部屋は暗いまま。雨の夜には、色ガラス越しの灯りが運河の水面を染めます。
 
 **[シェーダーをダウンロード](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Shaders-v0.1.0-mc1.21.1.zip)** · [リリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.1.0) · [画質設定と天体観測](docs/sky.md)
 
@@ -16,6 +16,34 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 水しぶきや泡の見た目も変えたい場合は、[Vesper-Particles](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) を ZIP のまま `resourcepacks` に入れ、リソースパック設定で有効にします。単独でも使えます。
 
+## 一室だけ明かりをつける
+
+| 消灯 | 点灯 |
+|---|---|
+| ![中央の部屋の照明を消した状態](docs/images/unlit.jpg) | ![中央の部屋の壁と本棚が照らされた状態](docs/images/lit.jpg) |
+
+視点と時刻を固定して、中央の一室だけにシーランタンを設置しました。窓から光源が直接見えないよう、天井の梁の奥に隠しています。室内の壁と本棚、その上下左右の窓を見比べてみてください。設置光源の遮蔽は「高画質」「最高画質」で有効になります。
+
+## 雨のネオン街
+
+![雨の夜、赤と青の看板が運河の両岸に並び、水面に映る](docs/images/neon.jpg)
+
+色ガラスの奥にシーランタンを並べ、ネオン看板に見立てました。雨の中、赤と青の光が運河に映ります。
+
+## 夜明けと夕暮れ
+
+![朝日に染まる雲と桜の間から見上げる鳥居](docs/images/dawn.jpg)
+
+![夕暮れの海を渡る吊り橋](docs/images/sunset.jpg)
+
+## 天窓から見る日食と月食
+
+| 日食 | 月食 |
+|---|---|
+| ![天窓の奥で細い弧を残す太陽](docs/images/solar.jpg) | ![同じ天窓の奥に浮かぶ赤銅色の月](docs/images/lunar.jpg) |
+
+日食と月食の前後は、ゲーム内の時刻を少しずつ進めると欠け方が変わります。[観測用の時刻と設定](docs/sky.md#動作確認)を使うと、試験用ワールドでも観測できます。
+
 ## 光と水の見え方
 
 ![色ガラスの窓から斜めに差し込む光と、床に伸びる赤や橙の光](docs/images/glass.jpg)
@@ -26,7 +54,7 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 水面を浅い角度で見ると映り込みが強まり、上からのぞくと水底が透けて見えます。夜は雲の厚さに応じて、水面に映る月や星も暗くなります。
 
-3 枚とも撮影用に建築したワールドで撮影しました。1920×1080、最高画質、洞窟の光の筋の強さ 1.25。画像は掲載用に JPEG に変換しています。
+掲載画像はすべて専用ワールドで撮影したゲーム画面です。撮影時は 1920×1080、最高画質、洞窟の光の筋の強さ 1.25。日食は画角 4.5°、月食は 14° に撮影用カメラで拡大しました。掲載用に一部を縮小し、JPEG に変換しています。
 
 ## 画質を選ぶ
 
