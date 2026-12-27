@@ -205,6 +205,13 @@ def main():
     args = parser.parse_args()
     size = (960, 540) if args.render_dir else (1, 1)
     with context(*size):
+        vs, fs = sources(2, 2)
+        # Test both the pass-through path and Iris stage macros without relying on a game installation.
+        with linked(vs, fs.replace("#define VESPER_SKY\n", "")):
+            pass
+        stages = "#define MC_RENDER_STAGE_SUNSET 2\n#define MC_RENDER_STAGE_CUSTOM_SKY 3\n"
+        with linked(vs, fs.replace("#define VESPER_SKY\n", stages + "#define VESPER_SKY\n")):
+            pass
         for layers, samples in product(range(1, 5), (1, 2, 4, 8)):
             try:
                 with linked(*sources(layers, samples)) as program:
