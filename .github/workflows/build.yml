@@ -12,6 +12,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify particle silhouettes and sprite data
+        run: |
+          java tools/WaterSprites.java build/sprites
+          diff -r build/sprites/assets resourcepacks/Vesper-Particles/assets
       - run: ./gradlew --no-daemon clean check lightProbe vesper vesperParticles
       - run: |
           unzip -t build/distributions/LightProbe.zip

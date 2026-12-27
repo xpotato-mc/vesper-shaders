@@ -8,8 +8,8 @@ Minecraft Java Edition 1.21.1 向けの独立したシェーダープロジェ�
 
 | 配布ファイル | 配置先 | 有効化 |
 |---|---|---|
-| Vesper-Shaders-v0.1.0-alpha.5-mc1.21.1.zip | shaderpacks | Iris のシェーダー設定 |
-| Vesper-Particles-v0.1.0-alpha.5-mc1.21.1.zip | resourcepacks | リソースパック設定（任意） |
+| Vesper-Shaders-v0.1.0-alpha.6-mc1.21.1.zip | shaderpacks | Iris のシェーダー設定 |
+| Vesper-Particles-v0.1.0-alpha.6-mc1.21.1.zip | resourcepacks | リソースパック設定（任意） |
 
 標準画質から試してください。高画質では水面に画面内の建物や木が映り、最高画質では間接光も加わります。水しぶきや泡のテクスチャは単独でも使えます。[画質設定と天体観測](docs/sky.md) に設定項目と制限をまとめています。Iris 実機での見た目や速度は未検証です。
 
