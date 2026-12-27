@@ -114,7 +114,7 @@ def linked(vertex, fragment):
 
 
 def expand(source):
-    return re.sub(r'^#include "/(lib/[a-z]+[.]glsl)"$', lambda m: (ROOT/m[1]).read_text(encoding='utf8'),
+    return re.sub(r'^#include "/(lib/[a-z]+[.]glsl)"$', lambda m: expand((ROOT/m[1]).read_text(encoding='utf8')),
                   source, flags=re.MULTILINE)
 
 
