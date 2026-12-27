@@ -19,10 +19,14 @@ float vesperCloudBody(vec2 p) {
            0.17 * vesperCloudNoise(5.0*p + 7.7);
 }
 
+#endif
+#ifndef VESPER_CLOUD_PROJECTION
+#if VESPER_CLOUD_STEPS > 0
 // Integrate a bounded cloud slab front to back. A second, coarser sample
 // toward the sun estimates how much light reaches each billow.
 vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
                   vec3 camera, float time, float rain) {
+    if(ray.y<=.055)return sky;
     const float bottom = 192.0;
     const float depth = 46.0;
     float low = max(0.0, (camera.y - bottom) / depth);
@@ -55,6 +59,7 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
 #if VESPER_CLOUD_STEPS >= 5
         edge += 0.060 * (vesperCloudNoise(29.0*p - h*4.0)-0.5);
 #endif
+        if(edge<=-.015)continue;
         float density = smoothstep(-0.015, 0.19, edge);
         float alpha = 1.0 - exp2(-optical*density);
         float occlusion = vesperCloudBody(p + 0.23*sun.xz);
@@ -67,3 +72,5 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
     return mix(sky, light + sky * transmission, haze);
 }
 #endif
+#endif
+

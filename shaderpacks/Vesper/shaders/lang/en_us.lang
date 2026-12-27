@@ -47,3 +47,7 @@ value.VESPER_DIAGNOSTIC.0=Normal
 value.VESPER_DIAGNOSTIC.1=Block light
 value.VESPER_DIAGNOSTIC.2=Sky light
 value.VESPER_DIAGNOSTIC.3=Occlusion (red)
+
+option.VESPER_CAVE_STRENGTH=Cave light shafts
+option.VESPER_CAVE_STRENGTH.comment=Adjust direct sunlight scattering in shadowed areas.
+

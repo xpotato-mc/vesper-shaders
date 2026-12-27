@@ -1,9 +1,7 @@
 #version 330 compatibility
-#define VESPER_SKY
 #include "/lib/options.glsl"
 #define VESPER_STAR_LAYERS 2 // [1 2 3 4]
 #define VESPER_SKY_SAMPLES 2 // [1 2 4 8]
-#define VESPER_CLOUD_STEPS 5 // [0 3 5 8 12]
 
 in vec4 skyVertexColor;
 uniform int renderStage;

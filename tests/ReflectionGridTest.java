@@ -29,17 +29,18 @@ class ReflectionGridTest {
  }
  static void voxel(int x,int y,int z,int value){
     glTexSubImage3D(GL_TEXTURE_3D,0,x,y,z,1,1,1,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[]{value});
+    if(y>=96 && x<36 && value!=0)glTexSubImage3D(GL_TEXTURE_3D,0,36+x%12,96,z,1,1,1,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[]{1<<(y-96)});
  }
  public static void main(String[] args)throws Exception{
     if(!glfwInit())throw new Error();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
-    long w=glfwCreateWindow(16,16,"Vesper",0,0);glfwMakeContextCurrent(w);GL.createCapabilities();
+    long w=glfwCreateWindow(960,540,"Vesper",0,0);glfwMakeContextCurrent(w);GL.createCapabilities();
     String water=src("world0/gbuffers_water.fsh");
     int pr=link("""
     #version 430 compatibility
     #define VESPER_WATER_SSR
     uniform sampler2D colortex4, depthtex1;
     const mat4 gbufferProjection=mat4(1),gbufferProjectionInverse=mat4(1);
-    """+water.substring(water.indexOf("vec3 waterTrace"),water.indexOf("void main()"))+"""
+    """+water.substring(water.indexOf("vec3 waterHit"),water.indexOf("void main()"))+"""
     layout(location=0)out vec4 result;
     void main(){result=vec4(waterTrace(vec3(0,0,.5),vec3(0,0,-1),vec3(.1,.2,.3)),1);}
     """);
@@ -53,25 +54,64 @@ class ReflectionGridTest {
     glTexStorage3D(GL_TEXTURE_3D,1,GL_R32UI,96,120,96);
     glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,96,120,96,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[96*120*96]);
     glBindImageTexture(0,tex,0,true,0,GL_READ_WRITE,GL_R32UI);
-    int grid=link("#version 430 compatibility\nuniform vec3 cameraPosition;\n"+src("lib/grid.glsl")+src("lib/occlusion.glsl")+"""
+    glViewport(0,0,16,16);
+    int grid=link("#version 430 compatibility\nuniform vec3 cameraPosition;\n"+src("lib/grid.glsl").replace("#include \"/lib/glass.glsl\"",src("lib/glass.glsl"))+src("lib/occlusion.glsl")+"""
     layout(location=0)out vec4 result;
+    uniform bool wall,showFire;
+    uniform float shift;
     void main(){
-     vec3 p=vec3(.5,.5,.5)-cameraPosition;
-     result=vec4(lampVisibility(p,vec3(0,0,1)),lampVisibility(p,vec3(0,0,-1)),lampVisibility(p,vec3(0,1,0)),1);
+     vec3 p=vec3(.5,.5,.5+shift)-cameraPosition;
+     vec3 fire;
+     vec3 f=lampFilter(p,vec3(0,0,1),wall,fire);
+     result=vec4(showFire?fire:f,1);
     }
     """);
     draw("empty",1,1,1);
+    glUniform1i(glGetUniformLocation(grid,"showFire"),1);
+    draw("unlit fire",0,0,0);
+    voxel(30,108,6,0x200000|48|(48<<7)|(50<<14));
+    draw("lit campfire",.702f,.386f,.126f);
+    voxel(48,48,49,1);draw("campfire behind wall",0,0,0);
+    voxel(48,48,49,0);
+    voxel(30,108,6,0x600000|48|(48<<7)|(50<<14));
+    draw("soul campfire",.112f,.534f,.702f);
+    voxel(30,108,6,0);
+    glUniform1i(glGetUniformLocation(grid,"showFire"),0);
     voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
-    draw("front / back / side",1,.06f,.06f);
+    draw("front",1,1,1);
     voxel(48,48,49,1);draw("wall",.06f,.06f,.06f);
-    voxel(48,48,49,0);draw("window",1,.06f,.06f);
-    voxel(6,108,6,0x200000|48|(51<<7)|(48<<14));draw("upper light",.06f,.06f,1);
-    voxel(48,50,48,1);draw("floor",.06f,.06f,.06f);
+    voxel(48,48,49,16);draw("red glass",.9812f,.2198f,.1728f);
+    voxel(48,48,50,13);draw("red then blue",.263f,.118f,.173f);
+    voxel(48,48,49,0);voxel(48,48,50,0);draw("window",1,1,1);
+    voxel(6,108,6,0x200000|48|(48<<7)|(47<<14));draw("behind face",1,1,1);
+    glUniform1i(glGetUniformLocation(grid,"wall"),1);
+    draw("exterior wall",.06f,.06f,.06f);
+    glUniform1i(glGetUniformLocation(grid,"wall"),0);
+    voxel(6,108,6,0x200000|48|(50<<7)|(48<<14));draw("grazing",1,1,1);
+    voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
+    voxel(48,48,49,1);
+    voxel(18,108,6,(0x200000|48|(48<<7)|(49<<14))^0x1fffff);
+    draw("second lamp before wall",.84f,.84f,.84f);
+    voxel(18,108,6,0);
+    voxel(6,108,6,0);
+    voxel(48,48,49,0);
+    voxel(6,108,7,0x200000|48|(48<<7)|(56<<14));
+    voxel(48,48,55,16);
+    int shift=glGetUniformLocation(grid,"shift");
+    for(float z:new float[]{3.49f,3.51f,4.0f,2f,1f,0f}){
+        glUniform1f(shift,z);
+        double t=Math.clamp((8-z-.035-3.8)/4.1,0.,1.);
+        float a=(float)(.94*(1-t*t*(3-2*t)));
+        draw("tint across old cutoff "+z,1-.02f*a,1-.83f*a,1-.88f*a);
+    }
+    glUniform1f(shift,0);
+    voxel(6,108,7,0);
+    voxel(48,48,55,0);
     int camera=glGetUniformLocation(grid,"cameraPosition");
     for(int i=0;i<=5;i++){
         int z=48-8*i;
-        voxel(6,108,z/8,0x200000|48|(51<<7)|(z<<14));
-        voxel(48,50,z,1);
+        voxel(6,108,z/8,0x200000|48|(48<<7)|((z+3)<<14));
+        voxel(48,48,z+1,1);
         for(float delta:new float[]{-3.999f,3.999f}){
             float eye=8*i+delta;
             glUniform3f(camera,0,0,eye);
@@ -81,6 +121,74 @@ class ReflectionGridTest {
         }
         voxel(6,108,z/8,0);
     }
+    int beam=link("""
+    #version 430 compatibility
+    uniform sampler2D shadowtex0,shadowtex1,shadowcolor0;
+    """+src("lib/beam.glsl").replace("#include \"/lib/clouds.glsl\"","")+"""
+    layout(location=0)out vec4 result;
+    void main(){result=vec4(sunlightAt(vec3(.5),.0001),1);}
+    """);
+    glUniform1i(glGetUniformLocation(beam,"shadowtex0"),0);
+    glUniform1i(glGetUniformLocation(beam,"shadowtex1"),1);
+    glUniform1i(glGetUniformLocation(beam,"shadowcolor0"),2);
+    sample(0,1,.3f,0,0,1);sample(1,1,.8f,0,0,1);sample(2,1,.98f,.17f,.12f,1);
+    draw("sun glass",.98f,.17f,.12f);
+    sample(1,1,.4f,0,0,1);draw("solid behind glass",0,0,0);
+    sample(1,1,.8f,0,0,1);sample(2,1,0,1,0,1);draw("water",1,1,1);
+    sample(0,1,.7f,0,0,1);sample(2,1,.98f,.17f,.12f,1);draw("glass behind surface",1,1,1);
+    int solar=link("""
+    #version 430 compatibility
+    uniform sampler2D shadowtex0,shadowtex1,shadowcolor0;
+    """+src("lib/beam.glsl").replace("#include \"/lib/clouds.glsl\"","")+"""
+    layout(location=0)out vec4 result;
+    void main(){
+        vec3 q=vec3(.3125,.3125,.5);
+        result=vec4(solarFlux(q,1.).r,solarFlux(q+vec3(.375,0,0),1.).r,solarFlux(q+vec3(1,0,0),1.).r,1.);
+    }
+    """);
+    glUniform1i(glGetUniformLocation(solar,"shadowtex0"),0);
+    glUniform1i(glGetUniformLocation(solar,"shadowtex1"),1);
+    glUniform1i(glGetUniformLocation(solar,"shadowcolor0"),2);
+    float[] depth=new float[256],sky=new float[256];
+    for(int i=0;i<256;i+=4){depth[i]=1;sky[i+3]=.95f;}
+    sample(0,8,depth);sample(1,8,depth);sample(2,8,sky);
+    draw("cleared depth even under bright sky",0,0,0);
+    Arrays.fill(depth,.25f);
+    sample(0,8,depth);sample(1,8,depth);
+    draw("closed rock",0,0,0);
+    depth[72]=.8f;
+    sample(0,8,depth);sample(1,8,depth);
+    draw("isolated depth crack",0,0,0);
+    for(int y=1;y<=3;y++)for(int x=1;x<=3;x++)depth[4*(8*y+x)]=.8f;
+    sample(0,8,depth);sample(1,8,depth);
+    draw("solar gap / blocked oblique path / out of map",1,0,0);
+    sky[75]=.03125f;sample(2,8,sky);
+    draw("dark rock with missing front geometry",0,0,0);
+    sky[75]=.95f;sample(2,8,sky);
+    for(int y=1;y<=3;y++)for(int x=1;x<=6;x++)depth[4*(8*y+x)]=x<=3?.25f:.8f;
+    sample(0,8,depth);sample(1,8,depth);
+    draw("shifted solar projection",0,1,0);
+    depth[84]=.31f;sky[84]=.22f;sample(0,8,depth);sample(2,8,sky);
+    draw("shaft through stained glass",0,.22f,0);
+    int clouds=link("""
+    #version 430 compatibility
+    #define VESPER_CLOUD_STEPS 12
+    """+src("lib/clouds.glsl")+"""
+    layout(location=0)out vec4 result;
+    void main(){
+        float dim=1.,bright=0.;
+        vec3 ray=normalize(vec3(.2,1.,.1));
+        for(int i=0;i<64;i++){
+            vec3 pos=vec3(float(i)*128.,64.,0.);
+            vec3 a=vesperClouds(vec3(1),ray,-ray,0.,pos,0.,0.);
+            vec3 b=vesperClouds(vec3(0),ray,-ray,0.,pos,0.,0.);
+            dim=min(dim,a.x-b.x);
+            bright=max(bright,a.x-b.x);
+        }
+        result=vec4(float(dim<.05),float(bright>.98),0,1);
+    }
+    """);
+    draw("clouds attenuate celestial radiance / clear sky passes",1,1,0);
     glfwTerminate();
  }
 }

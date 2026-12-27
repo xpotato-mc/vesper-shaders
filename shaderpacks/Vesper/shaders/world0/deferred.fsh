@@ -102,7 +102,7 @@ void main(){
     return;
 #endif
     vec3 p=viewPos(uv);
-    vec3 dx=dFdx(p),dy=dFdy(p);
+    vec3 dx,dy;
     bool gather=false;
 #ifdef VESPER_AO
     gather=true;
@@ -111,6 +111,12 @@ void main(){
     gather=true;
 #endif
     if(gather && -p.z<56. && -p.z>.08 && textureLod(depthtex0,uv,0.).r<.999999){
+        // Choose the neighbour on the same plane at silhouettes.
+        vec2 px=1./vec2(textureSize(depthtex0,0));
+        vec3 left=p-viewPos(uv-vec2(px.x,0)), right=viewPos(uv+vec2(px.x,0))-p;
+        vec3 down=p-viewPos(uv-vec2(0,px.y)), up=viewPos(uv+vec2(0,px.y))-p;
+        dx=abs(left.z)<abs(right.z)?left:right;
+        dy=abs(down.z)<abs(up.z)?down:up;
         vec3 n=normalize(cross(dx,dy)+vec3(0.,0.,1e-10));
         if(dot(n,p)>0.) n=-n;
         float occ=0.;

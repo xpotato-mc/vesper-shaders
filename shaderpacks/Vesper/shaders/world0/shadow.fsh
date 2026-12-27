@@ -1,10 +1,15 @@
 #version 330 compatibility
+#include "/lib/glass.glsl"
 uniform sampler2D gtexture;
 in vec2 uv;
-flat in int isWater;
+in float casterSky;
+flat in int caster;
 layout(location=0) out vec4 color;
-void main() {
-    color=texture(gtexture,uv);
-    if (isWater==0 && color.a<.15) discard;
-    color=vec4(0.,float(isWater),0.,1.);
+void main(){
+    if(stained(caster)){
+        color=vec4(glassRGB[caster-10100],casterSky);
+        return;
+    }
+    if(caster!=10000 && texture(gtexture,uv).a<.15)discard;
+    color=vec4(0.,caster==10000 ? 1. : 0.,0.,casterSky);
 }

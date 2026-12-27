@@ -47,3 +47,7 @@ value.VESPER_DIAGNOSTIC.0=通常
 value.VESPER_DIAGNOSTIC.1=ブロック光
 value.VESPER_DIAGNOSTIC.2=天空光
 value.VESPER_DIAGNOSTIC.3=遮蔽による減衰（赤）
+
+option.VESPER_CAVE_STRENGTH=洞窟の光の筋の強さ
+option.VESPER_CAVE_STRENGTH.comment=暗い場所に差し込む直射日光の散乱を調整します。
+

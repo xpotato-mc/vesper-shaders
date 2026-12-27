@@ -96,8 +96,8 @@ vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float 
     float sunlight = 1.0 - smoothstep(vesperSunRadius - edge, vesperSunRadius + edge, ds);
     float moonMask = 1.0 - smoothstep(displayRadius - edge, displayRadius + edge, dm);
     float limb = sqrt(max(0.0, 1.0 - (ds * ds) / (vesperSunRadius * vesperSunRadius)));
-    vec3 solarColor = mix(vec3(1.0, 0.91, 0.60), vec3(1.0, 0.98, 0.89),
-                          smoothstep(0.0, 0.20, sun.y)) * (0.95 + 0.05 * limb);
+    vec3 solarColor=mix(vec3(1.82,1.18,.68),vec3(1.72,1.70,1.64),smoothstep(.025,.32,sun.y));
+    solarColor*=mix(vec3(.82,.80,.76),vec3(1.),limb);
     // Mask the Sun geometrically before adding back light from the Moon.
     // Subtracting masks avoids a spurious annulus at exact alignment.
     vec3 result = mix(sky, solarColor, max(0.0, sunlight - moonMask));
@@ -125,7 +125,13 @@ vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float 
 vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
                        mat3 worldToStars, float rainStrength) {
     vec3 ray = normalize(worldRay);
+#ifdef VESPER_WATER_RAY
+    // Secondary rays can diverge within one pixel quad.
+    vec3 dx = normalize(cross(abs(ray.y)<.98 ? vec3(0,1,0) : vec3(1,0,0),ray))*.002;
+    vec3 dy = cross(ray,dx);
+#else
     vec3 dx = dFdx(ray), dy = dFdy(ray);
+#endif
     float pixel = max(0.000001, max(length(dx), length(dy)));
     vec3 sun = normalize(worldSun), moon = normalize(worldMoon);
     float cover = vesperSolarCoverage(sun, moon);
@@ -145,6 +151,10 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     sky += vec3(0.42, 0.32, 0.19) * clearDay * exp2(-8.5 * ds);
     sky += vec3(0.45, 0.52, 0.63) * smoothstep(0.94, 1.0, cover)
          * exp2(-100.0 * ds) * smoothstep(displayRadius, displayRadius + pixel, dm);
+    // A compact aureole and broader scattering around the physical solar disc.
+    float r=ds/vesperSunRadius;
+    vec3 glow=mix(vec3(1.,.57,.28),vec3(1.,.96,.89),smoothstep(.04,.38,sun.y));
+    sky+=glow*clearDay*(.48*exp2(-.78*r)+.15*exp2(-.13*r));
     float rain = clamp(rainStrength, 0.0, 1.0);
     float starlight = (1.0 - smoothstep(0.0, 0.44, clearDay)) * visible * (1.0 - rain);
     if (starlight > 0.001) sky += starlight * vesperStars(worldToStars * ray, pixel);
@@ -166,7 +176,7 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
         sky = mix(sky, sum / float(VESPER_SKY_SAMPLES), visible);
     }
     vec3 overcast = mix(vec3(0.084, 0.102, 0.130), vec3(0.49, 0.54, 0.59), clearDay);
-    return clamp(mix(sky, overcast, rain * 0.94), 0.0, 1.0);
+    return clamp(mix(sky, overcast, rain * 0.94), 0.0, 2.0);
 }
 
 mat3 vesperToStars(vec3 sun) {

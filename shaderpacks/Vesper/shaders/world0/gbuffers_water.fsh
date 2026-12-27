@@ -4,23 +4,12 @@
 #include "/lib/options.glsl"
 #define VESPER_STAR_LAYERS 2 // [1 2 3 4]
 #define VESPER_SKY_SAMPLES 2 // [1 2 4 8]
+#define VESPER_WATER_RAY
 #include "/lib/sky.glsl"
 uniform float rainStrength;
 uniform int worldDay, worldTime;
 uniform float vesperImmersion;
-vec3 nightGlints(vec3 ray,vec3 sun){
-    float night=(1.-smoothstep(-.19,.02,sun.y))*smoothstep(.02,.14,ray.y);
-    if(night<.001)return vec3(0.);
-    vec3 moon=vesperMoon(sun,worldDay,worldTime);
-    float radius=vesperMoonRadius*VESPER_MOON_SCALE;
-    float dist=length(ray-moon);
-    float phase=clamp(.5-.5*dot(moon,sun),0.,1.);
-    float disc=1.-smoothstep(.72*radius,1.45*radius,dist);
-    float sheen=exp2(-130.*dist*dist);
-    vec3 stars=vesperStars(vesperToStars(sun)*ray,.0034);
-    return night*(1.-rainStrength)*(stars*1.65+vec3(.64,.81,1.)*
-           (3.8*disc+.32*sheen)*phase*smoothstep(.0,.09,moon.y));
-}
+#include "/lib/clouds.glsl"
 uniform sampler2D colortex4;
 uniform mat4 gbufferProjection,gbufferModelView;
 uniform sampler2D gtexture;
@@ -45,7 +34,25 @@ flat in int material;
 /* RENDERTARGETS: 0 */
 layout(location=0) out vec4 result;
 
-vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
+// Use the same phase, eclipse and cloud slab as the visible sky.
+vec3 waterSky(vec3 ray,vec3 sun,vec3 surface){
+#ifdef VESPER_SKY
+    if(ray.y<=.035)return fogColor;
+    vec3 moon=vesperMoon(sun,worldDay,worldTime);
+    vec3 c=vesperSkyExternal(ray,sun,moon,vesperToStars(sun),rainStrength);
+#if VESPER_CLOUD_STEPS > 0
+    c=vesperClouds(c,ray,sun,vesperSolarCoverage(sun,moon),surface,frameTimeCounter,rainStrength);
+#endif
+#ifdef VESPER_LIGHTING
+    c*=mix(VESPER_NIGHT,1.,max(smoothstep(-.16,.08,sun.y),smoothstep(.18,.65,max(c.b,c.r))));
+#endif
+    return mix(fogColor,c,smoothstep(.035,.085,ray.y));
+#else
+    return fogColor;
+#endif
+}
+vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
+    confidence=0.;
 #ifdef VESPER_WATER_SSR
     if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return env;
     float lo=0.;
@@ -70,11 +77,17 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
             float weight=(1.-smoothstep(.40,.5,edge))*(1.-smoothstep(.12,.54,error));
             vec4 reflected=textureLod(colortex4,hit,0.);
             if(!(reflected.a<-.99) || any(isnan(reflected.rgb)) || any(isinf(reflected.rgb))) return env;
-            return mix(env,reflected.rgb,weight);
+            confidence=weight;
+            return reflected.rgb;
         }
     }
 #endif
     return env;
+}
+vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
+    float w;
+    vec3 hit=waterHit(start,dir,env,w);
+    return mix(env,hit,w);
 }
 void main() {
     vec3 face=cross(dFdx(relativePos),dFdy(relativePos));
@@ -115,22 +128,64 @@ void main() {
         float openSky=smoothstep(.58,.97,lightUV.y);
         reflection=fresnel*openSky;
         if(reflection>.001 && isEyeInWater==0){
-            sky=vesperReflection(view,normal,sun,rainStrength)*smoothstep(-.28,.08,ray.y);
-            sky+=nightGlints(ray,sun);
             vec3 p=(gbufferModelView*vec4(relativePos+n*.035,1.)).xyz;
-            sky=waterTrace(p,mat3(gbufferModelView)*ray,sky);
+            float confidence;
+            vec3 scene=waterHit(p,mat3(gbufferModelView)*ray,vec3(0.),confidence);
+            if(confidence<1.){
+#ifdef VESPER_SKY
+                sky=waterSky(ray,sun,world);
+#else
+                sky=vesperReflection(view,normal,sun,rainStrength)*smoothstep(-.28,.08,ray.y);
+#endif
+            }
+            sky=mix(sky,scene,confidence);
         }
 #endif
         // Biome tint only. No animated atlas color or alpha on any water face.
         vec3 body=mix(vec3(.064,.355,.51),tint.rgb,.24)*light;
         float inside=isEyeInWater==1 ? 1. : clamp(vesperImmersion,0.,1.);
-        float internal=1.-smoothstep(.63,.70,cosI);
+        float internal=1.-smoothstep(.655,.668,cosI);
         float alpha=reflection+(1.-reflection)*absorption;
         vec3 premul=sky*reflection+body*(1.-reflection)*absorption;
         float innerAlpha=mix(.06,.76,internal);
         vec3 inner=mix(vec3(.22,.53,.67),vec3(.035,.24,.33),internal)*light;
+#ifdef VESPER_WATER
+        if(inside>.001 && n.y<-.75){
+            // Snell window: outside the critical angle the surface reflects the lake bed.
+            vec3 p=(gbufferModelView*vec4(relativePos+n*.026,1.)).xyz;
+            vec3 below=body*.62;
+            if(internal>.001)below=waterTrace(p,mat3(gbufferModelView)*ray,below);
+            vec3 through=below;
+            vec3 exitRay=refract(view,normal,1.333);
+            if(dot(exitRay,exitRay)>.5){
+                vec4 clip=gbufferProjection*vec4(mat3(gbufferModelView)*exitRay,0.);
+                vec2 q=.5+.5*clip.xy/max(.0001,clip.w);
+                float border=max(abs(q.x-.5),abs(q.y-.5));
+                float valid=0.;
+                if(clip.w>.001 && border<.5 && all(equal(textureSize(colortex4,0),textureSize(depthtex1,0)))){
+                    vec4 scene=textureLod(colortex4,q,0.);
+                    vec4 b=gbufferProjectionInverse*vec4(q*2.-1.,textureLod(depthtex1,q,0.).r*2.-1.,1.);
+                    vec3 hit=(gbufferModelViewInverse*vec4(b.xyz/max(.00001,b.w),1.)).xyz;
+                    if(scene.a<-.99 && hit.y>relativePos.y-.02 && !any(isnan(scene.rgb)) && !any(isinf(scene.rgb))){
+                        through=scene.rgb;
+                        valid=1.-smoothstep(.44,.5,border);
+                    }
+                }
+                if(valid<1.){
+                    vec3 outside=mix(body,waterSky(exitRay,sun,world),openSky);
+                    through=mix(outside,through,valid);
+                }
+                float cosT=clamp(-dot(exitRay,normal),0.,1.);
+                internal=max(internal,.02+.98*pow(1.-cosT,5.));
+            }else internal=1.;
+            inner=mix(through,below,internal);
+            innerAlpha=1.;
+        }
+#endif
         result.a=mix(alpha,innerAlpha,inside);
         result.rgb=mix(premul,inner*innerAlpha,inside)/max(result.a,.001);
     }
     result.rgb=mix(result.rgb,fogColor,smoothstep(.72*far,far,d));
 }
+
+

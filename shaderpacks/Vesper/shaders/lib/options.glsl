@@ -18,3 +18,5 @@
 
 //#define VESPER_LOCAL_SHADOWS
 #define VESPER_DIAGNOSTIC 0 // [0 1 2 3]
+#define VESPER_SKY
+#define VESPER_CLOUD_STEPS 5 // [0 3 5 8 12]

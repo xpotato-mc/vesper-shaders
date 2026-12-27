@@ -1,38 +1,82 @@
 // Stop at the light cell. Starting just outside the receiver avoids self-shadowing.
-bool pathOpen(vec3 start,ivec3 target){
+vec3 transmission(vec3 start,ivec3 target){
     vec3 ray=vec3(target)+.5-start;
     ivec3 cell=ivec3(floor(start)), stepDir=ivec3(sign(ray));
     vec3 delta=1./max(abs(ray),vec3(1e-7));
     vec3 next=(.5+sign(ray)*(.5-fract(start)))*delta;
+    vec3 pass=vec3(1.);
+    float entry=0.;
+    float distanceToLamp=length(ray);
     for(int i=0;i<24;i++){
-        if(all(equal(cell,target)))return true;
-        if(!insideGrid(cell) || imageLoad(vesperGrid,cell).r!=0u)return false;
+        if(all(equal(cell,target)))return pass;
+        if(!insideGrid(cell))return vec3(1.);
+        uint id=imageLoad(vesperGrid,cell).r;
+        if(id==1u)return vec3(0.);
         float nearest=min(next.x,min(next.y,next.z));
+        // Soften partial intersections at the edges of coloured panes.
+        if(id>=2u && id<=17u){
+            float chord=max(0.,nearest-entry)*distanceToLamp;
+            pass*=mix(vec3(1.),glassRGB[int(id)-2],smoothstep(0.,.62,chord));
+        }
+        entry=nearest;
         bvec3 axes=lessThanEqual(next,vec3(nearest));
         cell+=ivec3(axes)*stepDir;
         next+=vec3(axes)*delta;
     }
-    return false;
+    return vec3(1.);
 }
-float lampVisibility(vec3 p,vec3 n){
+vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
+    fire=vec3(0.);
     vec3 start=gridPos(p)+n*.035;
-    // Fade in continuous camera space. The atlas scrolls in eight-block steps.
     float edge=length(p);
-    if(edge>=35.)return 1.;
-    ivec3 base=ivec3(floor(start/vec3(cellSize)-vec3(.5,1.5,.5)));
-    float available=0.,visible=0.;
-    for(int i=0;i<16;i++){
-        ivec3 cell=base+ivec3(i&1,(i>>1)&3,i>>3);
-        uint packedLamp=imageLoad(vesperGrid,lampBase+cell).r;
-        if((packedLamp>>21)!=1u)continue;
-        ivec3 lamp=ivec3(packedLamp&127u,(packedLamp>>7)&127u,(packedLamp>>14)&127u);
-        vec3 d=vec3(lamp)+.5-start;
-        float dist=length(d);
-        float energy=1.-smoothstep(3.8,7.9,dist);
-        if(energy<=0.)continue;
-        available=max(available,energy);
-        if(energy>visible && dot(n,d)>0. && pathOpen(start,lamp))visible=energy;
+    if(edge>=35.)return vec3(1.);
+    // Cover the entire falloff sphere even across grid boundaries.
+    const float radius=7.9;
+    vec3 size=vec3(cellSize);
+    ivec3 lo=max(ivec3(0),ivec3(floor((start-radius+.5)/size)));
+    ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+radius-.5)/size)));
+    float total=0., strongest=0.;
+    vec3 sum=vec3(0.);
+    uint range=((1u<<(hi.y+1))-1u)&~((1u<<lo.y)-1u);
+    for(int z=lo.z;z<=hi.z;z++)for(int x=lo.x;x<=hi.x;x++){
+      uint mask=imageLoad(vesperGrid,columnMask(ivec2(x,z))).r&range;
+      if(mask==0u)continue;
+      for(int y=lo.y;y<=hi.y;y++){
+        if((mask&(1u<<y))==0u)continue;
+        ivec3 index=ivec3(x,y,z);
+        vec3 local=start-vec3(index)*size;
+        vec3 gap=local-clamp(local,vec3(.5),size-.5);
+        if(dot(gap,gap)>=radius*radius)continue;
+        ivec3 cell=lampBase+index;
+        uint first=imageLoad(vesperGrid,cell).r;
+
+        for(int slot=0;slot<3;slot++){
+            uint code=slot==0 ? first : imageLoad(vesperGrid,cell+ivec3(12*slot,0,0)).r;
+            if((code&0x200000u)==0u)continue;
+            if(slot==1)code^=0x1fffffu;
+            if(slot==1 && (code==first || (code>>21)!=1u))continue;
+            ivec3 lamp=ivec3(code&127u,(code>>7)&127u,(code>>14)&127u);
+            vec3 d=vec3(lamp)+.5-start;
+            float dist=length(d);
+            // Full walls block interior lamps. Never suppress exposed grass tops this way.
+            float facing=dot(n,d);
+            float weight=(1.-smoothstep(3.8,radius,dist))*(solidWall ? 1. : smoothstep(0.,.35,facing));
+            if(weight<=0.)continue;
+            strongest=max(strongest,weight);
+            weight/=1.+dist*dist;
+            total+=weight;
+            if(facing>0.){
+                vec3 pass=transmission(start,lamp);
+                sum+=weight*pass;
+                if(slot==2){
+                    vec3 hue=(code&0x400000u)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
+                    float wrap=.52+.48*clamp(facing/max(.01,dist),0.,1.);
+                    fire=max(fire,pass*hue*(wrap*(1.-smoothstep(2.,7.,dist))/(1.+.11*dist*dist)));
+                }
+            }
+        }
     }
-    // Leave a weak bounce term and preserve unknown sources outside coverage.
-    return 1.-.94*(available-visible)*(1.-smoothstep(27.,35.,edge));
+    }
+    fire*=1.-smoothstep(27.,35.,edge);
+    return mix(vec3(1.),sum/max(total,1e-7),.94*strongest*(1.-smoothstep(27.,35.,edge)));
 }

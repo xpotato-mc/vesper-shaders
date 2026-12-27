@@ -1,0 +1,53 @@
+#define VESPER_CLOUD_PROJECTION
+#include "/lib/clouds.glsl"
+vec3 sunlightAt(vec3 q,float bias){
+    if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
+    ivec2 pixel=ivec2(q.xy*vec2(textureSize(shadowtex0,0)));
+    float blocker=texelFetch(shadowtex1,pixel,0).r;
+    if(blocker>=.999999 || blocker<q.z-bias)return vec3(0.);
+    if(texelFetch(shadowtex0,pixel,0).r<q.z-bias){
+        vec3 filterRGB=texelFetch(shadowcolor0,pixel,0).rgb;
+        if(filterRGB.r>.05)return filterRGB;
+    }
+    return vec3(1.);
+}
+// A cleared depth is not a skylight. In a cave require a real receiver
+// with sky exposure and reject isolated cracks in the shadow projection.
+float skyEvidence(float sky){
+    return smoothstep(.065,.30,sky);
+}
+float supportedDepth(ivec2 pixel,float z){
+    float d=texelFetch(shadowtex1,pixel,0).r;
+    return float(d>=z && d<.999999);
+}
+vec3 solarFlux(vec3 q,float shade){
+    if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
+    ivec2 size=textureSize(shadowtex1,0);
+    ivec2 pixel=ivec2(q.xy*vec2(size));
+    float d=texelFetch(shadowtex1,pixel,0).r;
+    if(d>=.999999 || d<q.z)return vec3(0.);
+    vec4 caster=texelFetch(shadowcolor0,pixel,0);
+    float confidence=skyEvidence(caster.a);
+    if(confidence<=0.)return vec3(0.);
+    if(shade>.1){
+        if(any(lessThan(pixel,ivec2(1))) || any(greaterThanEqual(pixel,size-1)))return vec3(0.);
+        float horizontal=supportedDepth(pixel+ivec2(1,0),q.z)+supportedDepth(pixel-ivec2(1,0),q.z);
+        float vertical=supportedDepth(pixel+ivec2(0,1),q.z)+supportedDepth(pixel-ivec2(0,1),q.z);
+        confidence*=min(1.,min(horizontal,vertical))*(horizontal+vertical)*.25;
+    }
+    vec3 pass=vec3(1.);
+    if(caster.r>.05 && texelFetch(shadowtex0,pixel,0).r<q.z)pass=caster.rgb;
+    return confidence*pass;
+}
+float cloudLight(vec3 p,vec3 sun){
+#if defined(VESPER_SKY) && VESPER_CLOUD_STEPS > 0
+    float y=cameraPosition.y+p.y;
+    if(y>=238. || sun.y<.055)return 1.;
+    vec2 q=(mod(cameraPosition.xz,8192.)+p.xz+max(215.-y,0.)*sun.xz/sun.y)/128.
+         -vec2(64.,-64.)*(frameTimeCounter/3600.);
+    float cloud=smoothstep(.48,.66,vesperCloudBody(q)+.24*rainStrength);
+    return 1.-.82*cloud*smoothstep(.055,.30,sun.y)*(1.-smoothstep(192.,238.,y));
+#else
+    return 1.;
+#endif
+}
