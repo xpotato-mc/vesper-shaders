@@ -1,7 +1,7 @@
 #version 330 compatibility
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
-uniform bool vesperSnow;
+uniform int biome_precipitation;
 in vec2 uv;
 in vec2 lightUV;
 in vec4 tint;
@@ -13,7 +13,7 @@ void main() {
     if (drop.a < 0.004) discard;
     // White flakes keep more opacity than blue streaks near a biome boundary.
     float neutral = 1.0 - smoothstep(0.025, 0.20, abs(drop.b - drop.r));
-    float snow = vesperSnow ? 1.0 : 0.42 * neutral;
+    float snow = biome_precipitation==2 ? 1.0 : 0.42 * neutral;
     vec3 rain = mix(vec3(0.76, 0.86, 0.92), drop.rgb, 0.14);
     vec3 color = mix(rain, drop.rgb, snow) * texture(lightmap, lightUV).rgb;
     result = vec4(color, drop.a * mix(0.29, 1.0, snow)) * tint;

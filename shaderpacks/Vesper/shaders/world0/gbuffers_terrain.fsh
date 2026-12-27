@@ -5,7 +5,7 @@ uniform sampler2D gtexture, lightmap;
 uniform vec3 cameraPosition, sunPosition, fogColor;
 uniform mat4 gbufferModelViewInverse;
 uniform float rainStrength, wetness, frameTimeCounter, far;
-uniform bool vesperRain;
+uniform int biome_precipitation;
 uniform float alphaTestRef;
 in vec2 uv, lm;
 in vec4 tint;
@@ -34,7 +34,7 @@ void main(){
         float light=filteredShadow(pos,n)*max(dot(n,sun),0.0);
         rgb*=mix(vec3(1),vec3(.64,.69,.76)+vec3(.44,.37,.28)*light,direct);
     }
-    if (vesperRain && wetness>.01 && n.y>.98 && lm.y>.90 && (material<10000 || material>10004)) {
+    if (biome_precipitation==1 && wetness>.01 && n.y>.98 && lm.y>.90 && (material<10000 || material>10004)) {
         vec2 xz=pos.xz+cameraPosition.xz;
         float basin=sin(xz.x*1.6+sin(xz.y*1.8))+sin(xz.y*2.3+.7*xz.x)+.4*sin(dot(xz,vec2(3.8,-3.2)));
         float pool=smoothstep(1.85,2.2,basin+wetness*1.18)*smoothstep(.90,.965,lm.y)*wetness;
