@@ -2,9 +2,11 @@
 #define VESPER_SHAFT_STEPS 6 // [0 4 6 10 16]
 #include "/lib/options.glsl"
 #include "/lib/shade.glsl"
-#ifdef MC_VERSION
-const int colortex0Format = RGBA16F;
+// Iris reads the symbolic format. The GLSL compiler also needs a declaration.
+#ifndef RGBA16F
+const int RGBA16F = 34842; // GL_RGBA16F
 #endif
+const int colortex0Format = RGBA16F;
 uniform sampler2D colortex0, depthtex0;
 uniform mat4 gbufferProjectionInverse, gbufferModelViewInverse;
 uniform vec3 sunPosition;

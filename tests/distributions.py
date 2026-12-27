@@ -34,3 +34,8 @@ for path in Path('shaderpacks/Vesper/shaders').rglob('*'):
         assert len(rgba) == 4, (path, key, 'Iris requires explicit RGBA', rgba)
         clear_colors[key] = rgba
 assert clear_colors['colortex2ClearColor'] == (0., 0., 0., 0.)
+
+# Preserve Iris's symbolic format directive even if the GLSL path changes.
+composite = Path('shaderpacks/Vesper/shaders/world0/composite.fsh').read_text()
+assert re.search(r'^const int colortex0Format\s*=\s*RGBA16F\s*;', composite, re.M)
+assert re.search(r'^const int RGBA16F\s*=\s*34842\s*;', composite, re.M)

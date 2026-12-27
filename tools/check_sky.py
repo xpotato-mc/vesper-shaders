@@ -127,7 +127,8 @@ def check_world():
         for vs in sorted(shaders.glob('*.vsh')):
             sources = []
             for path in [vs, vs.with_suffix('.fsh')]:
-                source = expand(path.read_text())
+                # Compile the Minecraft branch without injecting texture format symbols.
+                source = expand(path.read_text()).replace("#version 330 compatibility", "#version 330 compatibility\n#define MC_VERSION 12101", 1)
                 for key, sep, value in options:
                     if not sep:
                         name = key.lstrip('!')

@@ -1,6 +1,6 @@
 # Vesper の空　試作版
 
-Minecraft Java 1.21.1 と Iris を対象にした OpenGL 用パック。Vesper-Shaders-v0.1.0-alpha.4-mc1.21.1.zip を shaderpacks に入れ、Iris で選択する。通常世界を対象とする。屋内のブロック光の遮蔽は別工程。LightProbe は独立した診断用パック。
+Minecraft Java 1.21.1 と Iris を対象にした OpenGL 用パック。Vesper-Shaders-v0.1.0-alpha.5-mc1.21.1.zip を shaderpacks に入れ、Iris で選択する。通常世界を対象とする。屋内のブロック光の遮蔽は別工程。LightProbe は独立した診断用パック。
 
 最初は「標準」を選ぶ。夜だけ重い場合は「詳細調整」で星の描画層を減らす。望遠鏡で食の縁がぎざぎざに見える場合は太陽・月のサンプル数だけを増やす。画質を切り替えても明るい星の座標と天体の運行は変わらない。
 
