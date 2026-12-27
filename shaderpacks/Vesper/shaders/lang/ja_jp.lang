@@ -1,0 +1,11 @@
+profile.LOW=軽量
+profile.BALANCED=標準
+profile.HIGH=高画質
+profile.ULTRA=最高画質
+screen.DETAIL=詳細調整
+option.VESPER_SKY=Vesper の空
+option.VESPER_SKY.comment=天文学 MOD が天体を描画するときはオフにします。
+option.VESPER_STAR_LAYERS=星の描画層
+option.VESPER_STAR_LAYERS.comment=増やすほど暗い星まで描きます。明るい星の位置は変わりません。
+option.VESPER_SKY_SAMPLES=太陽・月の輪郭
+option.VESPER_SKY_SAMPLES.comment=太陽や月の縁で使うサンプル数です。食の境界も滑らかになります。

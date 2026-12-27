@@ -14,3 +14,12 @@ tasks.register('lightProbe', Zip) {
 }
 assemble.dependsOn lightProbe
 check.dependsOn ':lighting:check'
+
+tasks.register('vesper', Zip) {
+    from 'shaderpacks/Vesper'
+    archiveFileName = 'Vesper.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+assemble.dependsOn vesper

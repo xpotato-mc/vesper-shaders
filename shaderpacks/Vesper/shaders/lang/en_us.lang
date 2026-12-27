@@ -1,0 +1,11 @@
+profile.LOW=Low
+profile.BALANCED=Balanced
+profile.HIGH=High
+profile.ULTRA=Ultra
+screen.DETAIL=Fine tuning
+option.VESPER_SKY=Vesper sky
+option.VESPER_SKY.comment=Turn off when an astronomy mod draws the sky.
+option.VESPER_STAR_LAYERS=Star layers
+option.VESPER_STAR_LAYERS.comment=Higher values add fainter stars without moving the bright ones.
+option.VESPER_SKY_SAMPLES=Sun and Moon samples
+option.VESPER_SKY_SAMPLES.comment=Smooth the discs and eclipse edges with extra samples.
