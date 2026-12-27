@@ -19,3 +19,18 @@ for kind, source in [('Shaders','shaderpacks/Vesper'), ('Particles','resourcepac
         if kind == 'Particles':
             assert json.loads(z.read('pack.mcmeta'))['pack']['pack_format'] == 34
     print(kind, suffix, len(files))
+
+# Iris 1.8.12 parses clear colors before GLSL compilation and indexes all four
+# tokens even when a GLSL scalar splat was used. Check the shipped sources.
+import re
+clear_colors = {}
+for path in Path('shaderpacks/Vesper/shaders').rglob('*'):
+    if path.suffix not in {'.glsl', '.fsh', '.vsh'}:
+        continue
+    for key, expr in re.findall(r'const\s+vec4\s+(\w+ClearColor)\s*=\s*([^;]+);', path.read_text()):
+        value = re.fullmatch(r'vec4\(([^()]+)\)', expr.strip())
+        assert value, (path, key, expr)
+        rgba = tuple(float(x) for x in value[1].split(','))
+        assert len(rgba) == 4, (path, key, 'Iris requires explicit RGBA', rgba)
+        clear_colors[key] = rgba
+assert clear_colors['colortex2ClearColor'] == (0., 0., 0., 0.)

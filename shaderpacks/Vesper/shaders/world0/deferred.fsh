@@ -6,7 +6,7 @@ uniform sampler2D colortex0, colortex2, depthtex0;
 uniform mat4 gbufferProjectionInverse, gbufferProjection, gbufferModelViewInverse, gbufferModelView;
 uniform vec3 cameraPosition, sunPosition;
 uniform float rainStrength, wetness, frameTimeCounter;
-const vec4 colortex2ClearColor=vec4(0.0);
+const vec4 colortex2ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 in vec2 uv;
 /* RENDERTARGETS: 0,3 */
 layout(location=1) out vec4 opaque;
