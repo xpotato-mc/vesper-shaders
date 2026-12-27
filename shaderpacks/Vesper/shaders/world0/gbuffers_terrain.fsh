@@ -68,7 +68,7 @@ void main(){
     vec3 beam=mix(vec3(1.,.55,.27),vec3(.78,.69,.54),smoothstep(0.,.52,sun.y));
     light*=mix(vec3(1.),ambient+beam*lit*cosine,direct);
     float night=(1.-smoothstep(-.15,.08,sun.y))*(1.-smoothstep(.08,.72,lightingUV.x));
-    light*=mix(1.,VESPER_NIGHT,night* smoothstep(.08,.8,lm.y));
+    light*=mix(vec3(1.),vec3(.80,.92,1.08)*VESPER_NIGHT,night* smoothstep(.08,.8,lm.y));
 #else
     light*=mix(vec3(1),vec3(.64,.69,.76)+vec3(.44,.37,.28)*lit*cosine,direct);
 #endif

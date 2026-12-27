@@ -19,7 +19,7 @@ void recordBlock(vec3 p,int id){
     if(!insideGrid(v))return;
     if(id==10006) imageAtomicMax(vesperGrid,v,1u);
     if(id==10005){
-        uint code=0x40000u|uint(v.x)|uint(v.y<<6)|uint(v.z<<12);
+        uint code=0x200000u|uint(v.x)|uint(v.y<<7)|uint(v.z<<14);
         imageAtomicMax(vesperGrid,lampBase+v/cellSize,code);
     }
 }

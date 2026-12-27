@@ -50,22 +50,24 @@ vec3 vesperStarRandom(uvec3 cell) {
 }
 
 vec3 vesperStars(vec3 direction, float pixel) {
-    // Fixed, tilted galactic plane. A narrow dust lane breaks the soft glow.
-    float latitude = dot(direction, vec3(0.48, -0.64, 0.60));
-    float band = exp2(-41.0 * latitude * latitude);
-    float lane = exp2(-1150.0 * latitude * latitude);
-    float density = max(0.0, band - 0.68 * lane);
+    // Broad irregular glow, without a continuous dark stripe across the sky.
+    float latitude = dot(direction, vec3(0.48, -0.64, 0.60))
+                   + .047*sin(9.*direction.x+5.*direction.z);
+    float density = exp2(-24.0 * latitude * latitude)*.61;
     vec3 color = density * vec3(0.026, 0.024, 0.030);
     for (int i = 0; i < VESPER_STAR_LAYERS; ++i) {
         float layer = float(i);
         float frequency = 26.0 + 9.0 * layer;
-        vec3 p = direction * frequency + vec3(32.31, 43.61, 58.17) + 71.0 * layer;
+        // Rotate the grid to keep shell sampling gaps off the polar axes.
+        vec3 axis = normalize(vec3(.37,.81,.46));
+        vec3 dir = .6*direction+.8*cross(axis,direction)+.4*axis*dot(axis,direction);
+        vec3 p = dir * frequency + vec3(32.31, 43.61, 58.17) + 71.0 * layer;
         vec3 h = vesperStarRandom(uvec3(floor(p)));
         vec3 offset = fract(p) - (0.27 + 0.46 * h);
         // Keep only stars on a thin shell. Project onto the tangent plane.
-        float depth = dot(offset, direction);
+        float depth = dot(offset, dir);
         if (abs(depth) > 0.105) continue;
-        vec3 tangent = offset - depth * direction;
+        vec3 tangent = offset - depth * dir;
         float magnitude = fract(dot(h, vec3(51.9, 13.2, 47.1)));
         float radius = min(0.07, frequency * max(0.000042, pixel * 0.57));
         float radial = dot(tangent, tangent) / (radius * radius);
@@ -136,7 +138,7 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     float ds = length(ray - sun), dm = length(ray - moon);
     float towardsSun = max(0.0, dot(ray, sun));
     float visible = smoothstep(-0.006, 0.035, ray.y);
-    vec3 night = mix(vec3(0.025, 0.044, 0.085), vec3(0.100, 0.136, 0.186), horizon);
+    vec3 night = mix(vec3(0.017, 0.035, 0.081), vec3(0.073, 0.115, 0.181), horizon);
     vec3 day = mix(vec3(0.136, 0.386, 0.683), vec3(0.792, 0.874, 0.955), horizon);
     vec3 sky = mix(night, day, clearDay);
     sky = mix(sky, vec3(1.0, 0.463, 0.182), twilight * horizon * (0.16 + 0.79 * towardsSun));

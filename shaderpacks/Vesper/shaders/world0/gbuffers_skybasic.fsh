@@ -44,7 +44,7 @@ void main() {
     vec3 ray = normalize(toWorld * eye.xyz);
     vec3 sun = normalize(toWorld * sunPosition);
     vec3 color = vesperSky(ray, sun, worldDay, worldTime, rainStrength);
-    float visible = isEyeInWater == 0 ? smoothstep(0.035, 0.085, ray.y) : 0.0;
+    float visible = isEyeInWater <= 1 ? smoothstep(0.035, 0.085, ray.y) : 0.0;
 #if VESPER_CLOUD_STEPS > 0
     if (visible > 0.0) {
         vec3 moon = vesperMoon(sun, worldDay, worldTime);
@@ -52,7 +52,7 @@ void main() {
         color = vesperClouds(color, ray, sun, eclipse, cameraPosition, frameTimeCounter, rainStrength);
     }
 #endif
-    if(isEyeInWater==1) visible=smoothstep(.60,.77,ray.y);
+
 #ifdef VESPER_LIGHTING
     color*=mix(VESPER_NIGHT,1.,max(smoothstep(-.16,.08,sun.y),smoothstep(.18,.65,max(color.b,color.r))));
 #endif

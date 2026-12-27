@@ -12,6 +12,7 @@ uniform mat4 gbufferProjectionInverse, gbufferModelViewInverse;
 uniform vec3 sunPosition;
 uniform float rainStrength;
 uniform int isEyeInWater;
+uniform float vesperImmersion;
 uniform float frameTimeCounter;
 uniform ivec2 eyeBrightnessSmooth;
 in vec2 uv;
@@ -22,7 +23,8 @@ void main(){
 #if VESPER_DIAGNOSTIC != 0
     return;
 #endif
-    if(isEyeInWater==1){
+    float immersion=isEyeInWater<=1 ? clamp(vesperImmersion,0.,1.) : 0.;
+    if(immersion>.001 || isEyeInWater==1){
         float z=texture(depthtex0,uv).r;
         vec4 p=gbufferProjectionInverse*vec4(vec3(uv,z)*2.0-1.0,1.0);
         float d=min(72.0,length(p.xyz)/max(p.w,.00001));
@@ -30,15 +32,15 @@ void main(){
         vec3 lightDir=normalize(mat3(gbufferModelViewInverse)*sunPosition);
         float daylight=smoothstep(-.12,.25,lightDir.y)*(1.0-.58*rainStrength);
         float sky=clamp(float(eyeBrightnessSmooth.y)/240.0,0.0,1.0);
-        vec3 transmit=exp(-vec3(.146,.061,.043)*max(0.0,d-.6));
+        vec3 transmit=exp(-vec3(.107,.043,.029)*max(0.0,d-.6));
         float up=smoothstep(-.45,1.0,dir.y);
         vec3 haze=mix(vec3(.012,.105,.16),vec3(.12,.52,.61),up)*(.1+.9*daylight)*(.14+.86*sky);
-        haze+=vec3(.31,.35,.29)*pow(max(dot(dir,lightDir),0.0),12.0)*daylight*sky;
-        vec2 drift=sin(uv.yx*vec2(42,31)+frameTimeCounter*vec2(1.1,.85))*.0012;
+        haze+=vec3(.15,.18,.16)*pow(max(dot(dir,lightDir),0.0),12.0)*daylight*sky;
+        vec2 drift=sin(uv.yx*vec2(42,31)+frameTimeCounter*vec2(1.1,.85))*.0012*immersion;
         vec2 q=clamp(uv+drift*smoothstep(1.0,6.0,d),.001,.999);
         if(abs(texture(depthtex0,q).r-z)<.001) color.rgb=texture(colortex0,q).rgb;
-        color.rgb=mix(haze,color.rgb,transmit);
-        return;
+        color.rgb=mix(color.rgb,mix(haze,color.rgb,transmit),immersion);
+        if(isEyeInWater==1) return;
     }
 #ifdef VESPER_SHAFTS
 #if VESPER_SHAFT_STEPS > 0
@@ -57,7 +59,7 @@ void main(){
     float sum=0.0;
     for(int i=0;i<VESPER_SHAFT_STEPS;i++) sum+=litAt(start+(float(i)+jitter)*stride,.00002);
     float energy=phase*(sum/float(VESPER_SHAFT_STEPS))*smoothstep(.025,.14,sun.y)
-                 *(1.0-exp(-distanceToEnd*.048))*(1.0-rainStrength);
+                 *(1.0-exp(-distanceToEnd*.048))*(1.0-rainStrength)*(1.-immersion);
     color.rgb+=vec3(.21,.188,.146)*energy;
 #endif
 #endif

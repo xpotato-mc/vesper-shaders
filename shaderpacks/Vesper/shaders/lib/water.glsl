@@ -20,7 +20,7 @@ vec3 vesperReflection(vec3 eyeToSurface, vec3 normal, vec3 sun, float rain) {
     float alignment = clamp(dot(ray, sun), 0.0, 1.0);
     float horizon = pow(1.0 - clamp(ray.y, 0.0, 1.0), 3.0);
     vec3 sky = mix(vec3(0.19, 0.46, 0.77), vec3(0.77, 0.86, 0.93), horizon);
-    sky = mix(vec3(0.025, 0.048, 0.099), sky, day);
+    sky = mix(vec3(0.018, 0.037, 0.083), sky, day);
     sky += vec3(0.57, 0.26, 0.10) * sunset * alignment * horizon;
     sky = mix(sky, vec3(0.46, 0.51, 0.58) * (0.13 + 0.87 * day), rain);
     float disk = 2.6 * pow(alignment, 950.0) + 0.42 * pow(alignment, 48.0);

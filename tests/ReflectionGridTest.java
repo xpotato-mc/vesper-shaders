@@ -50,23 +50,37 @@ class ReflectionGridTest {
     sample(1,2,1,0,1,-1);draw("size mismatch",.1f,.2f,.3f);
     sample(1,1,0,0,0,0);draw("cleared buffer",.1f,.2f,.3f);
     int tex=glGenTextures();glBindTexture(GL_TEXTURE_3D,tex);
-    glTexStorage3D(GL_TEXTURE_3D,1,GL_R32UI,64,80,64);
-    glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,64,80,64,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[64*80*64]);
+    glTexStorage3D(GL_TEXTURE_3D,1,GL_R32UI,96,120,96);
+    glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,96,120,96,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[96*120*96]);
     glBindImageTexture(0,tex,0,true,0,GL_READ_WRITE,GL_R32UI);
-    link("#version 430 compatibility\nconst vec3 cameraPosition=vec3(0);\n"+src("lib/grid.glsl")+src("lib/occlusion.glsl")+"""
+    int grid=link("#version 430 compatibility\nuniform vec3 cameraPosition;\n"+src("lib/grid.glsl")+src("lib/occlusion.glsl")+"""
     layout(location=0)out vec4 result;
     void main(){
-     vec3 p=vec3(.5,.5,.5);
+     vec3 p=vec3(.5,.5,.5)-cameraPosition;
      result=vec4(lampVisibility(p,vec3(0,0,1)),lampVisibility(p,vec3(0,0,-1)),lampVisibility(p,vec3(0,1,0)),1);
     }
     """);
     draw("empty",1,1,1);
-    voxel(4,72,4,0x40000|32|(32<<6)|(35<<12));
+    voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
     draw("front / back / side",1,.06f,.06f);
-    voxel(32,32,33,1);draw("wall",.06f,.06f,.06f);
-    voxel(32,32,33,0);draw("window",1,.06f,.06f);
-    voxel(4,72,4,0x40000|32|(35<<6)|(32<<12));draw("upper light",.06f,.06f,1);
-    voxel(32,34,32,1);draw("floor",.06f,.06f,.06f);
+    voxel(48,48,49,1);draw("wall",.06f,.06f,.06f);
+    voxel(48,48,49,0);draw("window",1,.06f,.06f);
+    voxel(6,108,6,0x200000|48|(51<<7)|(48<<14));draw("upper light",.06f,.06f,1);
+    voxel(48,50,48,1);draw("floor",.06f,.06f,.06f);
+    int camera=glGetUniformLocation(grid,"cameraPosition");
+    for(int i=0;i<=5;i++){
+        int z=48-8*i;
+        voxel(6,108,z/8,0x200000|48|(51<<7)|(z<<14));
+        voxel(48,50,z,1);
+        for(float delta:new float[]{-3.999f,3.999f}){
+            float eye=8*i+delta;
+            glUniform3f(camera,0,0,eye);
+            double t=Math.clamp((Math.sqrt(.5+(eye-.5)*(eye-.5))-27)/8,0,1);
+            float f=(float)(.06+.94*t*t*(3-2*t));
+            draw("camera "+eye,f,f,f);
+        }
+        voxel(6,108,z/8,0);
+    }
     glfwTerminate();
  }
 }
