@@ -10,6 +10,9 @@ vec3 bright(vec2 q){
 }
 void main(){
     color=texture(colortex0,uv);
+#if VESPER_DIAGNOSTIC != 0
+    return;
+#endif
     vec3 c=max(color.rgb,vec3(0.));
 #ifdef VESPER_BLOOM
     vec2 size=vec2(textureSize(colortex0,0));

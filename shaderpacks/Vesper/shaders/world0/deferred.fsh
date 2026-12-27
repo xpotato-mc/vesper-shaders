@@ -8,8 +8,13 @@ uniform vec3 cameraPosition, sunPosition;
 uniform float rainStrength, wetness, frameTimeCounter;
 const vec4 colortex2ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 in vec2 uv;
-/* RENDERTARGETS: 0,3 */
+/* RENDERTARGETS: 0,4 */
 layout(location=1) out vec4 opaque;
+#ifndef RGBA16F
+const int RGBA16F = 34842;
+#endif
+const int colortex4Format = RGBA16F;
+const vec4 colortex4ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 layout(location=0) out vec4 color;
 
 float seed(vec2 v){
@@ -92,6 +97,10 @@ void wetGround(){
 
 void main(){
     color=texture(colortex0,uv);
+#if VESPER_DIAGNOSTIC != 0
+    opaque=vec4(color.rgb,-1.);
+    return;
+#endif
     vec3 p=viewPos(uv);
     vec3 dx=dFdx(p),dy=dFdy(p);
     bool gather=false;
@@ -129,5 +138,6 @@ void main(){
         color.rgb+=bounce*fade*.68*(.15+color.rgb)*(1.-clamp(color.rgb,0.,1.));
     }
     wetGround();
-    opaque=color;
+    // Signed validity marker: an atlas or a cleared target must never become a reflection.
+    opaque=vec4(color.rgb,-1.0);
 }

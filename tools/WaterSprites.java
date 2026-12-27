@@ -44,6 +44,13 @@ class WaterSprites {
             ImageIO.write(img,"png",file.toFile());
             ids.add("\"minecraft:"+id+"\"");
         }
+        // A sprite is picked once per particle. Never thin animated pop frames.
+        int blank = switch(name) {
+            case "bubble", "underwater" -> 3;
+            case "bubble_column_up", "current_down" -> 1;
+            default -> 0;
+        };
+        for(int i=0;i<blank;i++) ids.add("\"minecraft:vesper_clear\"");
         Files.writeString(root.resolve("particles/"+name+".json"),ids.toString());
     }
 
@@ -54,14 +61,15 @@ class WaterSprites {
         // Rain and splash sprites may be randomly selected, not played in sequence.
         write("splash",".g./.mm/ss.", "gm./.ms", "..g/.ms/.s.", ".gm./ssms");
         write("rain","g./ms", ".m/sm", "gm/s.", "m/s");
-        String bubble="..mm../.g..m./m....s/m....s/.s..m./..ss..";
+        ImageIO.write(new BufferedImage(SIZE,SIZE,BufferedImage.TYPE_INT_ARGB),
+            "png",root.resolve("textures/particle/vesper_clear.png").toFile());
+        String bubble=".m../s.../...s/..s.";
         write("bubble",bubble);
-        write("bubble_column_up",bubble);
-        write("bubble_pop",bubble,"..mm../.g..../m....s/.....s/.s..../..ss..",
-              "..m..../.g...m./......./......s/......./.s...../...s...",
-              "..m..../.....m./......./......./......s/......./...s...",
-              ".....m./......./......./......./......./......./..s....");
-        write("underwater","m");
+        write("bubble_column_up",".mm./s.../...s/.s..");
+        write("current_down",bubble);
+        write("bubble_pop",bubble,".m../s.../...s/....","..m./..../...s/....",
+              "....m/...../...../s..../.....","...s./...../...../...../.....");
+        write("underwater","s");
         for (String suffix : List.of("water","dripstone_water")) {
             write("dripping_"+suffix, ".m./.tm/mms/.s.");
             write("falling_"+suffix, ".m/tm/ms/.s");

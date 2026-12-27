@@ -40,3 +40,10 @@ screen.EFFECTS=画面効果
 option.VESPER_WATER_SSR.comment=水面反射がオンのとき、画面内の景色を映します。画面外では空に切り替えます。
 option.VESPER_NIGHT.comment=直射光・環境光がオンのときに適用。1.00 で元の明るさです。
 option.VESPER_HAND.comment=地形の見た目だけを照らします。ほかの動的光源 MOD と併用して明るすぎる場合はオフにしてください。
+
+option.VESPER_LOCAL_SHADOWS=設置光源の遮蔽（試験）
+option.VESPER_DIAGNOSTIC=地形の照明診断
+value.VESPER_DIAGNOSTIC.0=通常
+value.VESPER_DIAGNOSTIC.1=ブロック光
+value.VESPER_DIAGNOSTIC.2=天空光
+value.VESPER_DIAGNOSTIC.3=遮蔽による減衰（赤）

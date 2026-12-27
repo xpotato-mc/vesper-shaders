@@ -39,3 +39,14 @@ assert clear_colors['colortex2ClearColor'] == (0., 0., 0., 0.)
 composite = Path('shaderpacks/Vesper/shaders/world0/composite.fsh').read_text()
 assert re.search(r'^const int colortex0Format\s*=\s*RGBA16F\s*;', composite, re.M)
 assert re.search(r'^const int RGBA16F\s*=\s*34842\s*;', composite, re.M)
+
+world = Path('shaderpacks/Vesper/shaders/world0')
+deferred = (world/'deferred.fsh').read_text()
+water = (world/'gbuffers_water.fsh').read_text()
+assert 'RENDERTARGETS: 0,4' in deferred and 'colortex4Format = RGBA16F' in deferred
+assert 'textureLod(colortex4,' in water and 'colortex3' not in water
+assert 'reflected.a<-.99' in water and 'opaque=vec4(color.rgb,-1.' in deferred
+particles = Path('resourcepacks/Vesper-Particles/assets/minecraft/particles')
+for name, total in [('bubble',4), ('underwater',4), ('bubble_column_up',2), ('current_down',2)]:
+    sprites = json.loads((particles/(name+'.json')).read_text())['textures']
+    assert len(sprites) == total and sprites.count('minecraft:vesper_clear') == total-1

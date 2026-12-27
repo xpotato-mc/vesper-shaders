@@ -40,3 +40,10 @@ screen.EFFECTS=Screen effects
 option.VESPER_WATER_SSR.comment=Requires water reflections. Falls back to sky outside the screen.
 option.VESPER_NIGHT.comment=Requires sun and ambient lighting. 1.00 restores the original level.
 option.VESPER_HAND.comment=Visual terrain lighting only. Disable if another dynamic lighting mod is active.
+
+option.VESPER_LOCAL_SHADOWS=Local light occlusion (experimental)
+option.VESPER_DIAGNOSTIC=Terrain lighting view
+value.VESPER_DIAGNOSTIC.0=Normal
+value.VESPER_DIAGNOSTIC.1=Block light
+value.VESPER_DIAGNOSTIC.2=Sky light
+value.VESPER_DIAGNOSTIC.3=Occlusion (red)

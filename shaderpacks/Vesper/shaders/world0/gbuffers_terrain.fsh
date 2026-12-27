@@ -1,6 +1,12 @@
 #version 330 compatibility
-#include "/lib/shade.glsl"
 #include "/lib/options.glsl"
+#ifdef VESPER_LOCAL_SHADOWS
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : require
+#define VESPER_GRID_ACTIVE
+#endif
+#endif
+#include "/lib/shade.glsl"
 uniform sampler2D gtexture, lightmap;
 uniform vec3 cameraPosition, sunPosition, fogColor;
 uniform mat4 gbufferModelViewInverse;
@@ -17,6 +23,10 @@ layout(location=1) out vec4 film;
 uniform int isEyeInWater;
 
 #include "/lib/light.glsl"
+#ifdef VESPER_GRID_ACTIVE
+#include "/lib/grid.glsl"
+#include "/lib/occlusion.glsl"
+#endif
 float filteredShadow(vec3 p,vec3 n) {
     vec3 coord=shadowCoord(p+n*(1.2*shadowDistance/float(shadowMapResolution)));
 #ifdef VESPER_SOFT
@@ -40,8 +50,14 @@ void main(){
     vec3 n=normalize(norm);
     vec3 sun=normalize(mat3(gbufferModelViewInverse)*sunPosition);
     float day=smoothstep(.015,.18,sun.y)*(1.0-.85*rainStrength);
-    float direct=day*smoothstep(.42,.96,lm.y)*(1.0-.7*smoothstep(.5,.97,lm.x));
-    vec3 light=texture(lightmap,lm).rgb;
+    float visibility=1.;
+#ifdef VESPER_GRID_ACTIVE
+    if(lm.x>.04 && material!=10005 && (material<10000 || material>10004))
+        visibility=lampVisibility(pos,n);
+#endif
+    vec2 lightingUV=vec2(mix(.03125,lm.x,visibility),lm.y);
+    float direct=day*smoothstep(.42,.96,lm.y)*(1.0-.7*smoothstep(.5,.97,lightingUV.x));
+    vec3 light=texture(lightmap,lightingUV).rgb;
     float lit=1.;
 #ifdef VESPER_SHADOWS
     if(direct>.001) lit=filteredShadow(pos,n);
@@ -51,7 +67,7 @@ void main(){
     vec3 ambient=vec3(.64,.72,.84);
     vec3 beam=mix(vec3(1.,.55,.27),vec3(.78,.69,.54),smoothstep(0.,.52,sun.y));
     light*=mix(vec3(1.),ambient+beam*lit*cosine,direct);
-    float night=(1.-smoothstep(-.15,.08,sun.y))*(1.-smoothstep(.08,.72,lm.x));
+    float night=(1.-smoothstep(-.15,.08,sun.y))*(1.-smoothstep(.08,.72,lightingUV.x));
     light*=mix(1.,VESPER_NIGHT,night* smoothstep(.08,.8,lm.y));
 #else
     light*=mix(vec3(1),vec3(.64,.69,.76)+vec3(.44,.37,.28)*lit*cosine,direct);
@@ -88,4 +104,11 @@ void main(){
         film=vec4(wet,floor(meters)/255.0,fract(meters),1);
     }
     color=vec4(aerial(rgb,pos,sun),tex.a);
+#if VESPER_DIAGNOSTIC == 1
+    color.rgb=vec3(clamp((lm.x-.03125)/.9375,0.,1.));
+#elif VESPER_DIAGNOSTIC == 2
+    color.rgb=vec3(clamp((lm.y-.03125)/.9375,0.,1.));
+#elif VESPER_DIAGNOSTIC == 3
+    color.rgb=vec3(1.-visibility,visibility*.35,0.);
+#endif
 }

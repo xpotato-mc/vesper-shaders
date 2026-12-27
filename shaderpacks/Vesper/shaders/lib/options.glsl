@@ -15,3 +15,6 @@
 #define VESPER_BLOOM
 #define VESPER_TONE
 #define VESPER_SHAFTS
+
+//#define VESPER_LOCAL_SHADOWS
+#define VESPER_DIAGNOSTIC 0 // [0 1 2 3]

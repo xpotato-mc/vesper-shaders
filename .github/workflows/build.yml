@@ -37,7 +37,7 @@ jobs:
           python3 tests/distributions.py
           unzip -t build/distributions/Vesper-Particles-*.zip
           unzip -t build/distributions/Vesper-Shaders-*.zip
-          for file in world0/{gbuffers_skybasic,gbuffers_water,gbuffers_weather,gbuffers_terrain,deferred,composite,composite1,shadow}.{vsh,fsh} lib/{sky,clouds,shade,wind,water}.glsl block.properties shaders.properties lang/{en_us,ja_jp}.lang; do
+          for file in world0/{gbuffers_skybasic,gbuffers_water,gbuffers_weather,gbuffers_terrain,gbuffers_entities,deferred,composite,composite1,shadow}.{vsh,fsh} lib/{sky,clouds,shade,wind,water,grid,occlusion}.glsl block.properties shaders.properties lang/{en_us,ja_jp}.lang; do
             unzip -Z1 build/distributions/Vesper-Shaders-*.zip | grep -Fx "shaders/$file"
           done
       - uses: actions/upload-artifact@v4

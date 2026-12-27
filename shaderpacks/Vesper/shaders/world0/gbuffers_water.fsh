@@ -2,7 +2,7 @@
 #include "/lib/water.glsl"
 
 #include "/lib/options.glsl"
-uniform sampler2D colortex3;
+uniform sampler2D colortex4;
 uniform mat4 gbufferProjection,gbufferModelView;
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
@@ -28,6 +28,7 @@ layout(location=0) out vec4 result;
 
 vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
 #ifdef VESPER_WATER_SSR
+    if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return env;
     float lo=0.;
     for(int i=1;i<=18;i++){
         float hi=.09*float(i*i)+.12*float(i);
@@ -48,7 +49,9 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
         if(error<100.){
             float edge=max(abs(hit.x-.5),abs(hit.y-.5));
             float weight=(1.-smoothstep(.40,.5,edge))*(1.-smoothstep(.12,.54,error));
-            return mix(env,textureLod(colortex3,hit,0.).rgb,weight);
+            vec4 reflected=textureLod(colortex4,hit,0.);
+            if(!(reflected.a<-.99) || any(isnan(reflected.rgb)) || any(isinf(reflected.rgb))) return env;
+            return mix(env,reflected.rgb,weight);
         }
     }
 #endif

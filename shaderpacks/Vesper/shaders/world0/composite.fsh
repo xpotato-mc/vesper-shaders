@@ -19,6 +19,9 @@ in vec2 uv;
 layout(location=0) out vec4 color;
 void main(){
     color=texture(colortex0,uv);
+#if VESPER_DIAGNOSTIC != 0
+    return;
+#endif
     if(isEyeInWater==1){
         float z=texture(depthtex0,uv).r;
         vec4 p=gbufferProjectionInverse*vec4(vec3(uv,z)*2.0-1.0,1.0);
