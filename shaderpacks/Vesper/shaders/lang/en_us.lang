@@ -54,3 +54,6 @@ option.VESPER_CAVE_STRENGTH.comment=Adjust direct sunlight scattering in shadowe
 
 option.VESPER_CLOUD_CACHE=Cache cloud density
 option.VESPER_CLOUD_CACHE.comment=Precompute the cloud field on load. Uses about 32 MiB of VRAM.
+
+option.VESPER_FAR_CULLING=Cull distant shadow casters
+option.VESPER_FAR_CULLING.comment=Keep nearby geometry for local shadows. Filter distant geometry with Iris. Turn off if distant shadows disappear or performance drops.
