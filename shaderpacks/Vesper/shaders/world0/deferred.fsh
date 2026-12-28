@@ -65,7 +65,7 @@ vec3 traceWet(vec3 start,vec3 stepDir,vec3 sky,float pool){
 #endif
     return sky;
 }
-void wetGround(){
+void wetGround(inout vec3 surfaceColor){
     if(wetness<.001) return;
     vec4 mask=texelFetch(colortex2,ivec2(gl_FragCoord.xy),0);
     if(mask.r<.001) return;
@@ -94,7 +94,7 @@ void wetGround(){
     }
     // Limit darkening even for black sky or failed screen traces.
     float gloss=wet*mix(.115+.31*rim,.24+.57*rim,pool);
-    color.rgb+=gloss*max(env-color.rgb*.64,-.075*color.rgb);
+    surfaceColor+=gloss*max(env-surfaceColor*.64,-.075*surfaceColor);
 }
 
 void main(){
@@ -145,7 +145,7 @@ void main(){
         color.rgb*=1.-min(.39,occ*fade*1.54);
         color.rgb+=bounce*fade*.68*(.15+color.rgb)*(1.-clamp(color.rgb,0.,1.));
     }
-    wetGround();
+    wetGround(color.rgb);
     // Signed validity marker: an atlas or a cleared target must never become a reflection.
     opaque=vec4(color.rgb,-1.0);
 }
