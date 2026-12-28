@@ -86,14 +86,69 @@ vec3 vesperStars(vec3 direction, float pixel, float altitude, int ticks) {
     return color;
 }
 
-float vesperLunarAlbedo(vec2 p) {
-    // A few dark basalt plains and bright crater rims on the near face.
-    vec2 q = p + 0.055 * sin(12.0 * p.yx + 2.0 * sin(p * 7.0));
-    float seas = min(length((q - vec2(-0.38, 0.18)) * vec2(1.1, 0.77)),
-                     length((q - vec2( 0.31, 0.26)) * vec2(0.90, 1.34)));
-    float crater = abs(length(p - vec2(-0.10, -0.59)) - 0.064);
-    return 0.92 - 0.27 * (1.0 - smoothstep(0.24, 0.39, seas))
-         + 0.075 * (1.0 - smoothstep(0.005, 0.035, crater));
+// Stable, moon-local terrain. Project the offset onto the spherical surface
+// so a basin seen near the limb looks compressed along the radial axis.
+float vesperImpact(vec2 delta, float radius, vec2 p, vec2 light, float footprint, float seed) {
+    float lod = smoothstep(0.65, 2.8, radius / footprint);
+    if (lod <= 0. || dot(delta,delta) > 2.25*radius*radius) return 0.;
+    float z = sqrt(max(.045, 1.-dot(p,p)));
+    vec2 u = (delta + p * (dot(p,delta)/(z*(1.+z)))) / radius;
+    float r = length(u);
+    vec2 dir = u / max(.001,r);
+    // Uneven, broken ejecta and a shallow central uplift in large impacts.
+    float rough = sin(dot(dir,vec2(8.,5.))+seed) * cos(11.*dir.y-seed);
+    r *= 1. + .07*rough;
+    float width = min(.32, .45*footprint/radius);
+    float floorMask = 1.-smoothstep(.43-width,.94+width,r);
+    float wall = smoothstep(.26-width,.64,r)*(1.-smoothstep(.68,1.+width,r));
+    float apron = smoothstep(.69-width,.96,r)*(1.-smoothstep(.97,1.32+width,r));
+    float peak = smoothstep(.036,.08,radius)*(1.-smoothstep(.02,.27+width,r));
+    float slope = dot(dir,light);
+    return lod*(-.127*floorMask + .085*peak
+              + (.13*apron-.31*wall)*slope
+              + .052*apron*(.65+.55*rough));
+}
+
+float vesperRegolith(vec2 p) {
+    ivec2 cell = ivec2(floor(p))+ivec2(512);
+    vec2 f = fract(p);
+    f = f*f*(3.-2.*f);
+    vec2 a = vesperStarRandom(uvec3(cell,37)).xy;
+    vec2 b = vesperStarRandom(uvec3(cell+ivec2(1,0),37)).xy;
+    vec2 c = vesperStarRandom(uvec3(cell+ivec2(0,1),37)).xy;
+    vec2 d = vesperStarRandom(uvec3(cell+ivec2(1,1),37)).xy;
+    return mix(mix(a.x,b.x,f.x),mix(c.x,d.x,f.x),f.y)-.5;
+}
+
+float vesperLunarAlbedo(vec2 p, vec2 light, float footprint) {
+    vec2 q = p + .055*sin(12.*p.yx + 2.*sin(p*7.));
+    vec2 grain = vec2(vesperRegolith(p*14.),vesperRegolith(p*36.))*2.5;
+    if (footprint<.025) grain.y += 2.2*vesperRegolith(p*118.)*(1.-smoothstep(.007,.025,footprint));
+    q += .023*grain;
+    float seas = min(length((q-vec2(-.38,.18))*vec2(1.1,.77)),
+                     length((q-vec2(.31,.26))*vec2(.90,1.34)));
+    seas = min(seas, length((q-vec2(-.69,-.09))*vec2(1.9,2.4)));
+    float base = .89 - .236*(1.-smoothstep(.22,.39,seas));
+    base += .035*(grain.x+grain.y)*(1.-smoothstep(.025,.086,footprint));
+    if (footprint >= .15) return base;
+    float relief = vesperImpact(p-vec2(-.10,-.59),.089,p,light,footprint,1.7)
+                 + vesperImpact(p-vec2(.48,-.19),.066,p,light,footprint,4.1)
+                 + vesperImpact(p-vec2(-.56,.53),.072,p,light,footprint,3.3);
+    // Each impact fits within its cell. Fade sub-pixel populations out.
+    float scale = 4.3;
+    for(int i=0;i<3;i++) {
+        if (.28/scale <= .65*footprint) break;
+        vec2 cell = (p + .022*sin(12.*p.yx+float(i)))*scale + vec2(7.32,8.63)*float(i+1);
+        vec3 h = vesperStarRandom(uvec3(ivec2(floor(cell))+ivec2(64), i+19));
+        if (h.z < .42) { scale *= 2.65; continue; }
+        float weight = (h.z-.42)/.58;
+        float size = .052 + .18*weight*weight;
+        vec2 delta = (fract(cell)-.5-(.98-2.98*size)*(h.xy-.5))/scale;
+        float radius = size/scale;
+        relief += .67*vesperImpact(delta,radius,p,light,footprint,h.x*6.28);
+        scale *= 2.65;
+    }
+    return clamp(base+relief,.32,1.);
 }
 
 vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float displayRadius,
@@ -118,7 +173,11 @@ vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float 
         float clear = smoothstep(0.012, 0.021, shadowDistance);
         vec3 reflected = mix(vec3(0.29, 0.084, 0.036), vec3(0.91, 0.93, 1.0), clear);
         vec2 uv = vec2(dot(tangent, lunarEast), dot(tangent, lunarNorth));
-        vec3 rock = reflected * phase * vesperLunarAlbedo(uv);
+        // Rotate sunlight into the local east/north tangent plane.
+        vec2 incident = vec2(dot(sun,lunarEast),dot(sun,lunarNorth));
+        vec2 light = incident - uv * (dot(incident,uv)/(1.+z) - dot(moon,sun));
+        float footprint = edge * sqrt(float(VESPER_SKY_SAMPLES)) / (.58*displayRadius);
+        vec3 rock = reflected * phase * vesperLunarAlbedo(uv,light,footprint);
         float night = 1.0 - smoothstep(-0.17, 0.10, sun.y);
         // Earthshine at night. In daylight the unlit disc blends into the atmosphere.
         result += moonMask * (rock + night * vec3(0.041, 0.042, 0.048)

@@ -46,8 +46,8 @@ vec3 vesperVenus(vec3 ray, vec3 sun, float pixel, int day, int ticks) {
         (mix(disc,point,smoothstep(.00006,.00025,pixel*length(v)))+.052*exp2(-.1*r*r));
 }
 
-// An inclined sheet above the northern horizon. Sample folded curtains at
-// three heights; no volume march. Use integer cycles per day at the wrap.
+// An inclined sheet above the northern horizon. Use a continuous height profile
+// with a bright base. Use integer cycles per day at the wrap.
 float vesperActivity(int day, float biomeTemp) {
 #if VESPER_AURORA == 2
     return 1.;
@@ -65,17 +65,22 @@ vec3 vesperCurtain(vec3 ray, int day, int ticks, float biomeTemp) {
     if (power<=0. || ray.z>=-.04 || ray.y<=.04) return vec3(0);
     float t = float(ticks)*(2.*vesperPi/24000.);
     vec2 uv = ray.xz/max(.08,ray.y);
-    vec3 light = vec3(0);
-    for(int i=0;i<3;++i) {
-        float h = .25*float(i);
-        vec2 p = uv*(1.+h);
-        float x = p.x+.18*sin(2.3*p.x+11.*t)+.04*sin(6.*p.x-19.*t);
-        float ribbon = p.y+1.55+.4*sin(1.7*x+7.*t)+.13*sin(4.*x-9.*t);
-        float rays = .7+.18*sin(39.*x+23.*t)+.12*sin(81.*x-41.*t);
-        vec3 tint = mix(vec3(.045,.5,.28),vec3(.32,.055,.22),2.*h);
-        light += tint*rays*exp2(-ribbon*ribbon*(25.-38.*h))*(1.-h);
-    }
-    return light*power*.69*smoothstep(.04,.52,-ray.z)*smoothstep(.12,.37,ray.y);
+    float x = uv.x+.19*sin(2.3*uv.x+11.*t)+.08*sin(3.*uv.y-7.*t);
+    float fold = sin(1.7*x+7.*t+.58*sin(2.4*x-4.*t));
+    float wave = sin(4.*x-9.*t+1.35*fold);
+    float depth = .5+.5*cos(3.1*x+5.*t+.65*wave);
+    float h = (uv.y+1.55+.39*fold+.12*wave)/(.52+.42*depth);
+    float body = exp2(-h*h*(h<0. ? 28. : 2.4));
+    float halo = exp2(-h*h*(h<0. ? 5. : 1.35));
+    float edgeGlow = exp2(-h*h*76.);
+    float glow = (.55*body+.23*halo+.16*edgeGlow)*(.53+.39*depth+.08*sin(11.*x+wave+13.*t));
+    vec3 tint = mix(vec3(.06,.75,.46),vec3(.43,.12,.49),smoothstep(.03,.92,h+.11*wave));
+    float u = x+.063*wave+.042*sin(8.*x+5.*t);
+    float shafts = .5+.28*sin(22.*u+9.*t)+.22*sin(37.*u-13.*t);
+    float back = h-.35-.17*wave;
+    glow += .12*exp2(-back*back*(back<0. ? 56. : 6.))*(.5-.5*fold);
+    vec3 light = tint*glow*(.88+.24*shafts);
+    return light*power*.91*smoothstep(.04,.52,-ray.z)*smoothstep(.12,.37,ray.y);
 }
 
 vec3 vesperRadiant(int ticks) {

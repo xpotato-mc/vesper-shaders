@@ -6,24 +6,24 @@
 
 Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。同じ建物でも、灯りのついた部屋には家具が浮かび、隣の空き部屋は暗いまま。雨の夜には、色ガラス越しの灯りが運河の水面を染めます。
 
-[開発ロードマップと0.2.1の観測手順](ROADMAP.md)
+[開発ロードマップと0.3.0の観測手順](ROADMAP.md)
 
 ## ダウンロード
 
 | ダウンロード | 主な効果 | 導入先 |
 |---|---|---|
-| [Vesper Shaders 0.2.1](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.2.1/Vesper-Shaders-v0.2.1-mc1.21.1.zip) | 光と影、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
+| [Vesper Shaders 0.3.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.0/Vesper-Shaders-v0.3.0-mc1.21.1.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
 | [Vesper Particles 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
 | [Vesper Pacing 0.1.0-alpha.3](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)（試験版） | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
 必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
 
-[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.2.1) · [画質設定と天体観測](docs/sky.md)
+[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.0) · [画質設定と天体観測](docs/sky.md)
 
 ### シェーダーの導入
 
 1. Minecraft 1.21.1 用の [Iris](https://irisshaders.dev/) と対応する Sodium を導入し、一度ゲームを起動します。Principia の MOD は不要です。
-2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`Vesper-Shaders-v0.2.1-mc1.21.1.zip` を展開せずに `shaderpacks` に入れます。
+2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`Vesper-Shaders-v0.3.0-mc1.21.1.zip` を展開せずに `shaderpacks` に入れます。
 3. 一覧から Vesper を選んで適用します。最初は「標準」で、水辺から空を見上げてみてください。雲と水面の波が動き、夕方になると両方が橙色に染まります。
 
 ### リソースパックの導入
