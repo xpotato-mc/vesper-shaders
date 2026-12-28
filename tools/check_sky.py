@@ -196,6 +196,8 @@ def render(program, directory, width, height):
     cases = [
         ('day', 1, 6000, 33, 56, 0, (.77, .85, .96)),
         ('dusk', 1, 12000, 24, 3, 0, (.76, .45, .34)),
+        ('aurora', 9, 18000, 34, -90, 0, (.05, .06, .11)),
+        ('fireball', 13, 18009, 34, -90, 0, (.05, .06, .11)),
         ('night', 1, 18000, 38, -90, 0, (.05, .06, .11)),
         ('rain', 1, 6000, 28, 90, 1, (.44, .47, .5)),
         ('solar', 4, 6000, 90, 90, 0, (.32, .37, .42)),
@@ -210,6 +212,8 @@ def render(program, directory, width, height):
         angle = math.radians(pitch)
         c, s = math.cos(angle), math.sin(angle)
         matrix('gbufferModelViewInverse', [0, 0, 1, 0, -s, c, 0, 0, -c, -s, 0, 0, 0, 0, 0, 1])
+        if name in ('aurora', 'fireball'):
+            matrix('gbufferModelViewInverse', [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1])
         sun = math.radians(elevation - pitch)
         vector(location('sunPosition'), 0, math.sin(sun), -math.cos(sun))
         vector(location('fogColor'), *fog)
@@ -241,6 +245,13 @@ def main():
         vs, fs = sources(2, 2)
         # Test both the pass-through path and Iris stage macros without relying on a game installation.
         with linked(vs, fs.replace("#define VESPER_SKY\n", "")):
+            pass
+        disabled = fs.replace('#define VESPER_AURORA 1', '#define VESPER_AURORA 0')
+        for key in ('SHOWERS','FIREBALLS','METEORS','VENUS','TWINKLE'):
+            disabled = disabled.replace('#define VESPER_'+key+'\n', '')
+        with linked(vs, disabled):
+            pass
+        with linked(vs, fs.replace('#define VESPER_AURORA 1', '#define VESPER_AURORA 2')):
             pass
         stages = "#define MC_RENDER_STAGE_SUNSET 2\n#define MC_RENDER_STAGE_CUSTOM_SKY 3\n"
         with linked(vs, fs.replace("#define VESPER_SKY\n", stages + "#define VESPER_SKY\n")):
