@@ -35,6 +35,14 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     vec3 size=vec3(cellSize);
     ivec3 lo=max(ivec3(0),ivec3(floor((start-radius+.5)/size)));
     ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+radius-.5)/size)));
+    // Only a non-wall with an exactly axial normal can discard the rear
+    // half-space. Solid walls still need those weights to attenuate light.
+    if(!solidWall){
+        ivec3 front=ivec3(floor(start/size));
+        if(abs(n.y)==1. && n.x==0. && n.z==0.){
+            if(n.y>0.)lo.y=front.y; else hi.y=front.y;
+        }
+    }
     float total=0., strongest=0.;
     vec3 sum=vec3(0.);
     uint range=((1u<<(hi.y+1))-1u)&~((1u<<lo.y)-1u);
@@ -50,10 +58,13 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
         ivec3 cell=lampBase+index;
         uint first=imageLoad(vesperGrid,cell).r;
 
-        for(int slot=0;slot<3;slot++){
-            uint code=slot==0 ? first : imageLoad(vesperGrid,cell+ivec3(12*slot,0,0)).r;
+        uint last=imageLoad(vesperGrid,cell+ivec3(12,0,0)).r^0x1fffffu;
+        uint flame=imageLoad(vesperGrid,cell+ivec3(24,0,0)).r;
+        // The two atomic extrema coincide when the cell has just one lamp.
+        int count=flame!=0u?3:(last==first?1:2);
+        for(int slot=0;slot<count;slot++){
+            uint code=slot==0 ? first : (slot==1 ? last : flame);
             if((code&0x200000u)==0u)continue;
-            if(slot==1)code^=0x1fffffu;
             if(slot==1 && (code==first || (code>>21)!=1u))continue;
             ivec3 lamp=ivec3(code&127u,(code>>7)&127u,(code>>14)&127u);
             vec3 d=vec3(lamp)+.5-start;
