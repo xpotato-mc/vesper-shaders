@@ -49,11 +49,10 @@ vec3 vesperStarRandom(uvec3 cell) {
     return vec3(cell >> 8u) * (1.0 / 16777216.0);
 }
 
-vec3 vesperStars(vec3 direction, float pixel) {
-    // Broad irregular glow, without a continuous dark stripe across the sky.
-    float latitude = dot(direction, vec3(0.48, -0.64, 0.60))
-                   + .047*sin(9.*direction.x+5.*direction.z);
-    float density = exp2(-24.0 * latitude * latitude)*.61;
+#include "/lib/night.glsl"
+
+vec3 vesperStars(vec3 direction, float pixel, float altitude, int ticks) {
+    float density = vesperGalaxy(direction);
     vec3 color = density * vec3(0.026, 0.024, 0.030);
     for (int i = 0; i < VESPER_STAR_LAYERS; ++i) {
         float layer = float(i);
@@ -74,6 +73,11 @@ vec3 vesperStars(vec3 direction, float pixel) {
         float intensity = (0.13 + 0.86 * pow(magnitude, 5.0)) * exp2(-radial);
         intensity *= (1.0 - smoothstep(0.085, 0.105, abs(depth))) / (1.0 + 0.72 * layer);
         vec3 tint = mix(vec3(1.0, 0.80, 0.63), vec3(0.70, 0.84, 1.0), h.z);
+#ifdef VESPER_TWINKLE
+        float hz = 650. + floor(1800.*h.y);
+        intensity *= 1. + mix(.20,.042,smoothstep(.05,.85,altitude)) *
+                     sin(2.*vesperPi*(hz*(float(ticks)/24000.)+h.x));
+#endif
         color += tint * intensity * (0.86 + 0.87 * density);
     }
     return color;
@@ -122,8 +126,8 @@ vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float 
 
 // Celestia integration seam. Call this overload with physical directions
 // and a world-to-celestial rotation to bypass all fallback orbital motion.
-vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
-                       mat3 worldToStars, float rainStrength) {
+vec3 vesperSkyTimed(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
+                       mat3 worldToStars, float rainStrength, int dayIndex, int ticks) {
     vec3 ray = normalize(worldRay);
 #ifdef VESPER_WATER_RAY
     // Secondary rays can diverge within one pixel quad.
@@ -157,7 +161,12 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     sky+=glow*clearDay*(.48*exp2(-.78*r)+.15*exp2(-.13*r));
     float rain = clamp(rainStrength, 0.0, 1.0);
     float starlight = (1.0 - smoothstep(0.0, 0.44, clearDay)) * visible * (1.0 - rain);
-    if (starlight > 0.001) sky += starlight * vesperStars(worldToStars * ray, pixel);
+    if (starlight > .001) {
+        float moonlight = max(0.,moon.y)*(.5-.5*dot(sun,moon));
+        sky += starlight*(1.-.48*moonlight)*vesperStars(worldToStars*ray,pixel,ray.y,ticks);
+    }
+    if (dayIndex >= 0 && visible > 0. && sun.y < .09 && rain < 1.)
+        sky += visible*(1.-rain)*vesperEvents(ray,sun,pixel,dayIndex,ticks,1.-smoothstep(-.16,.0,sun.y));
 
     // Expensive surface shading is restricted to pixels touching either disc.
     if (min(ds, dm) <= displayRadius + 2.0 * pixel && visible > 0.0) {
@@ -179,6 +188,11 @@ vec3 vesperSkyExternal(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     return clamp(mix(sky, overcast, rain * 0.94), 0.0, 2.0);
 }
 
+// External ephemerides own events unless a clock is supplied explicitly.
+vec3 vesperSkyExternal(vec3 ray, vec3 sun, vec3 moon, mat3 rotation, float rain) {
+    return vesperSkyTimed(ray,sun,moon,rotation,rain,-1,0);
+}
+
 mat3 vesperToStars(vec3 sun) {
     // The vanilla Sun moves on the XY great circle. Undo that rotation
     // before sampling stars, including when the camera looks straight up.
@@ -189,6 +203,6 @@ mat3 vesperToStars(vec3 sun) {
 vec3 vesperSky(vec3 worldRay, vec3 worldSun, int worldDay, int worldTime, float rainStrength) {
     vec3 sun = normalize(worldSun);
     vec3 moon = vesperMoon(sun, worldDay, worldTime);
-    return vesperSkyExternal(worldRay, sun, moon, vesperToStars(sun), rainStrength);
+    return vesperSkyTimed(worldRay, sun, moon, vesperToStars(sun), rainStrength, worldDay, worldTime);
 }
 #endif
