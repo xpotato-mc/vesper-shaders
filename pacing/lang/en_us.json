@@ -1,0 +1,9 @@
+{
+  "vesper_pacing.adaptive": "Mode: Adaptive",
+  "vesper_pacing.fixed": "Mode: Fixed",
+  "vesper_pacing.off": "Mode: Off",
+  "vesper_pacing.limit": "FPS limit",
+  "vesper_pacing.range": "0 follows the game limit. Enter 10–259 to cap FPS.",
+  "vesper_pacing.hint": "Disable VSync and set a finite in-game FPS limit.",
+  "vesper_pacing.error": "Could not save settings. Check the log."
+}

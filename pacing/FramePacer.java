@@ -5,14 +5,14 @@ import org.lwjgl.opengl.GL11;
 
 /** Render-thread only. Absolute deadlines avoid cumulative timer drift. */
 public final class FramePacer {
-    private static final Settings CONFIG = Settings.load();
+    static Settings config = Settings.load();
     private static long period, next, allowance, moved;
 
     public static void reset() {
         period = next = allowance = moved = 0L;
     }
 
-    public static boolean enabled() { return CONFIG.enabled(); }
+    public static boolean enabled() { return config.enabled(); }
 
     public static void beforeSwap(int cap) {
         long interval = (1_000_000_000L + cap / 2) / cap;
@@ -26,7 +26,7 @@ public final class FramePacer {
         if (next == 0 || slack > period || slack < -Math.min(period / 10, 500_000L)) {
             next = now;
             allowance = 0;
-        } else if (CONFIG.adaptive()) {
+        } else if (config.adaptive()) {
             // Keep alpha.2's 120 Hz reserves, scale down at high refresh rates.
             long reserve = Math.min(2_800_000L, period * 336 / 1000);
             long available = Math.min(Math.min(2_100_000L, period / 4), moved + slack - reserve);
@@ -51,5 +51,5 @@ public final class FramePacer {
         moved = Math.min(budget, System.nanoTime() - start);
     }
 
-    public static int target(int fps) { return CONFIG.target(fps); }
+    public static int target(int fps) { return config.target(fps); }
 }

@@ -1,7 +1,8 @@
 param(
  [string]$GameHome="$env:APPDATA/.minecraft",
  [string]$FabricClient="$PSScriptRoot/../client.jar",
- [string]$Version="0.1.0-alpha.3"
+ [string]$ModMenu="$PSScriptRoot/../modmenu-11.0.3.jar",
+ [string]$Version="0.1.0-alpha.4"
 )
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
@@ -19,10 +20,13 @@ foreach($platform in 'neoforge','fabric'){
  $out="build/$platform-$([guid]::NewGuid().ToString('N'))"
  New-Item -ItemType Directory -Force "$out/META-INF"|Out-Null
  $cp=$base.Clone()
+ $cp+=@(Get-ChildItem "$lib/com/mojang/brigadier","$lib/com/mojang/datafixerupper","$lib/org/joml/joml","$lib/com/google/guava/guava" -Recurse -Filter "*.jar" | Select-Object -ExpandProperty FullName)
+ New-Item -ItemType Directory -Force "$out/assets/vesper_pacing/lang"|Out-Null
+ Copy-Item "lang/*.json" "$out/assets/vesper_pacing/lang/"
  $sources=@("Settings.java","FramePacer.java")
  if($platform -eq 'neoforge'){
   $cp+=@("$lib/net/minecraft/client/1.21.1-20240808.144430/client-1.21.1-20240808.144430-srg.jar","$lib/net/neoforged/fancymodloader/loader/4.0.45/loader-4.0.45.jar","$lib/net/fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/sponge-mixin-0.16.4+mixin.0.8.7.jar","build/META-INF/jarjar/mixinextras-neoforge-0.5.5.jar",$neo,"$lib/net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar")
-  $sources+=@("NeoEntry.java","PacingMixin.java")
+  $sources+=@("NeoEntry.java","PacingScreen.java","PacingMixin.java")
   @"
 modLoader="javafml"
 loaderVersion="[4,)"
@@ -41,7 +45,7 @@ side="CLIENT"
 config="vesper_pacing.mixins.json"
 "@ |Set-Content "$out/META-INF/neoforge.mods.toml" -Encoding utf8NoBOM
  }else{
-  $cp+=@($FabricClient,"$lib/net/fabricmc/sponge-mixin/0.17.4+mixin.0.8.7/sponge-mixin-0.17.4+mixin.0.8.7.jar","build/META-INF/jars/mixinextras-fabric-0.5.5.jar")
+  $cp+=@($FabricClient,$ModMenu,"$lib/net/fabricmc/sponge-mixin/0.17.4+mixin.0.8.7/sponge-mixin-0.17.4+mixin.0.8.7.jar","build/META-INF/jars/mixinextras-fabric-0.5.5.jar")
   # Minecraft 1.21.1 only. Compile against the real intermediary client to check field and method descriptors.
   $map=[ordered]@{
     'net.minecraft.client.Minecraft'='net.minecraft.class_310'
@@ -62,13 +66,29 @@ config="vesper_pacing.mixins.json"
    $source=$source.Replace($entry.Key,$entry.Value)
   }
   $source|Set-Content build/PacingMixin.java -Encoding utf8NoBOM
-  $sources+="build/PacingMixin.java"
+  $sources+=@("build/PacingMixin.java","MenuEntry.java","build/PacingScreen.java")
+  # Intermediary mappings for Minecraft 1.21.1. Replace whole identifiers only.
+  $ui=Get-Content PacingScreen.java -Raw
+  $ui=$ui -replace 'import net\.minecraft\..*\.(GuiGraphics|Screen|Component|EditBox|Button);','import net.minecraft.$1;'
+  $names=@{
+    Screen='class_437'; GuiGraphics='class_332'; Component='class_2561'; EditBox='class_342'; Button='class_4185'
+    literal='method_43470'; translatable='method_43471'; init='method_25426'; onClose='method_25419'
+    addRenderableWidget='method_37063'; builder='method_46430'; bounds='method_46434'; build='method_46431'
+    setMessage='method_25355'; setValue='method_1852'; setResponder='method_1863'; render='method_25394'
+    drawCenteredString='method_27534'; setScreen='method_1507'; title='field_22785'; font='field_22793'
+    width='field_22789'; height='field_22790'; active='field_22763'
+  }
+  $ui=$ui.Replace('minecraft.setScreen','field_22787.setScreen')
+  foreach($key in $names.Keys){
+    $ui=$ui -creplace ("\b"+$key+"\b"),$names[$key]
+  }
+  $ui|Set-Content build/PacingScreen.java -Encoding utf8NoBOM
   @"
-{"schemaVersion":1,"id":"vesper_pacing","name":"Vesper Pacing","version":"$Version","environment":"client","license":"All Rights Reserved","mixins":["vesper_pacing.mixins.json"],"depends":{"minecraft":"1.21.1","java":">=21","fabricloader":">=0.19.5"}}
+{"schemaVersion":1,"id":"vesper_pacing","name":"Vesper Pacing","version":"$Version","environment":"client","entrypoints":{"modmenu":["dev.vesper.pacing.MenuEntry"]},"suggests":{"modmenu":"*"},"license":"All Rights Reserved","mixins":["vesper_pacing.mixins.json"],"depends":{"minecraft":"1.21.1","java":">=21","fabricloader":">=0.19.5"}}
 "@|Set-Content "$out/fabric.mod.json" -Encoding utf8NoBOM
  }
  '{"required":false,"package":"dev.vesper.pacing.mixin","compatibilityLevel":"JAVA_21","client":["PacingMixin"]}'|Set-Content "$out/vesper_pacing.mixins.json" -Encoding utf8NoBOM
- javac -proc:none --release 21 -cp ($cp -join ';') -d $out @sources
+ javac -encoding UTF-8 -proc:none --release 21 -cp ($cp -join [IO.Path]::PathSeparator) -d $out @sources
  if($LASTEXITCODE){throw "compile failed: $platform"}
  jar --create --date=2026-12-28T00:00:00Z --file "dist/Vesper-Pacing-$Version-$platform-1.21.1.jar" -C $out .
  if($LASTEXITCODE){throw "jar failed"}

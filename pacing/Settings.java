@@ -38,9 +38,42 @@ record Settings(boolean enabled, boolean adaptive, int ceiling) {
         return switch (props.getProperty("mode", "adaptive").trim()) {
             case "adaptive" -> new Settings(true, true, limit);
             case "fixed" -> new Settings(true, false, limit);
-            case "off" -> new Settings(false, false, 0);
+            case "off" -> new Settings(false, false, limit);
             default -> throw new IllegalArgumentException("Expected mode=adaptive, fixed or off");
         };
+    }
+
+    String mode() { return !enabled ? "off" : adaptive ? "adaptive" : "fixed"; }
+
+    static Settings fromInput(String mode, String fps) {
+        var props = new Properties();
+        props.setProperty("mode", mode);
+        props.setProperty("maxFps", fps);
+        return parse(props);
+    }
+
+    void save() throws IOException {
+        Path file = Path.of("config", "vesper-pacing.properties");
+        Files.createDirectories(file.getParent());
+        var props = new Properties();
+        if (Files.exists(file)) {
+            try (var reader = Files.newBufferedReader(file)) { props.load(reader); }
+        }
+        props.setProperty("mode", mode());
+        props.setProperty("maxFps", Integer.toString(ceiling));
+        Path tmp = Files.createTempFile(file.getParent(), "vesper-pacing", ".tmp");
+        try {
+            try (var writer = Files.newBufferedWriter(tmp)) {
+                props.store(writer, "Vesper Pacing - mode: adaptive, fixed, off. maxFps: 0 or 10..259.");
+            }
+            try {
+                Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     int target(int fps) {
