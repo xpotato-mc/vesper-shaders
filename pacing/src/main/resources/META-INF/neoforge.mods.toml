@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="vesper_pacing"
-version="0.1.0-alpha.1"
+version="0.1.0-alpha.2"
 displayName="Vesper Pacing (120 FPS)"
 displayTest="IGNORE_ALL_VERSION"
 [[dependencies.vesper_pacing]]

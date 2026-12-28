@@ -37,6 +37,7 @@ public abstract class PacingMixin {
     private void vesper$limit(int fps, Operation<Void> original) {
         vesper$armed = fps == 120;
         if (!vesper$paced || !vesper$armed) original.call(fps);
+        else VesperPacing.afterSwap();
         vesper$paced = false;
     }
 }
