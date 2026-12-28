@@ -8,14 +8,15 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 ## ダウンロード
 
-| パック | 変わるもの | 導入先 |
+| ダウンロード | 主な効果 | 導入先 |
 |---|---|---|
-| [Vesper Shaders](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.1/Vesper-Shaders-v0.1.1-mc1.21.1.zip) | 光と影、空、水面の反射 | `shaderpacks`（Iris が必要） |
-| [Vesper Particles](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
+| [Vesper Shaders 0.1.1](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.1/Vesper-Shaders-v0.1.1-mc1.21.1.zip) | 光と影、空、水面の反射 | `shaderpacks`（Iris が必要） |
+| [Vesper Particles 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
+| [Vesper Pacing 0.1.0-alpha.3](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)（試験版） | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
-シェーダーは **0.1.1**、リソースパックは **0.1.0** が現行版です。両方を組み合わせても、片方だけでも使えます。ZIP は展開せずに入れてください。
+必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
 
-[リリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.1.1) · [画質設定と天体観測](docs/sky.md)
+[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.1.1) · [画質設定と天体観測](docs/sky.md)
 
 ### シェーダーの導入
 
@@ -31,6 +32,17 @@ Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えま�
 2. `Vesper-Particles-v0.1.0-mc1.21.1.zip` を入れ、一覧で有効にして「完了」を押します。
 
 雨が地面で跳ねる様子や、鍾乳石から落ちるしずくを見てみてください。水中では泡や浮遊物の一部を透明にして、視界を遮る粒を減らしています。粒子の生成数や動きは変わりません。
+
+### Vesper Pacing の導入（任意）
+
+Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mods` に入れます。旧版は先に外してください。シェーダーなしでも使えます。
+
+- [NeoForge 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-neoforge-1.21.1.jar)　NeoForge 21.1.268 で Iris と Sodium を併用して確認しました。
+- [Fabric 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-fabric-1.21.1.jar)　Fabric Loader 0.19.5 以上が必要です。Fabric API は不要です。Fabric での Iris 併用は未検証です。
+
+起動引数は不要です。ビデオ設定で垂直同期をオフにし、最大フレームレートを選ぶと、プレイ中の上限変更にも追従します。無制限または垂直同期オンの場合は Minecraft の標準制御に戻ります。
+
+**144 FPS にする例**　ゲーム側の上限を 150 FPS に設定し、初回起動後に `config/vesper-pacing.properties` の `maxFps=0` を `maxFps=144` に変更して再起動します。ゲーム側とファイル側の上限のうち、低い方が適用されます。[設定の詳細と旧版からの移行](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)
 
 ## 一室だけ明かりをつける
 
