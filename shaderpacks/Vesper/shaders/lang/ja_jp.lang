@@ -57,3 +57,15 @@ option.VESPER_CLOUD_CACHE.comment=雲の分布を読み込み時に計算しま�
 
 option.VESPER_FAR_CULLING=遠方の影の描画を絞る
 option.VESPER_FAR_CULLING.comment=局所光の影に必要な周囲の地形を残し、遠方の描画対象を絞ります。遠くの影が欠ける場合や負荷が増える場合はオフにしてください。
+
+screen.NIGHT=夜空
+option.VESPER_VENUS=金星
+option.VESPER_TWINKLE=星の瞬き
+option.VESPER_GALAXY=天の川の明るさ
+option.VESPER_METEORS=流星
+option.VESPER_SHOWERS=流星群
+option.VESPER_FIREBALLS=火球
+option.VESPER_AURORA=オーロラ
+value.VESPER_AURORA.0=オフ
+value.VESPER_AURORA.1=気温と活動周期に従う
+value.VESPER_AURORA.2=毎晩（観賞用）

@@ -57,3 +57,15 @@ option.VESPER_CLOUD_CACHE.comment=Precompute the cloud field on load. Uses about
 
 option.VESPER_FAR_CULLING=Cull distant shadow casters
 option.VESPER_FAR_CULLING.comment=Keep nearby geometry for local shadows. Filter distant geometry with Iris. Turn off if distant shadows disappear or performance drops.
+
+screen.NIGHT=Night sky
+option.VESPER_VENUS=Venus
+option.VESPER_TWINKLE=Star twinkle
+option.VESPER_GALAXY=Milky Way brightness
+option.VESPER_METEORS=Meteors
+option.VESPER_SHOWERS=Meteor showers
+option.VESPER_FIREBALLS=Fireballs
+option.VESPER_AURORA=Aurora
+value.VESPER_AURORA.0=Off
+value.VESPER_AURORA.1=Climate and activity cycle
+value.VESPER_AURORA.2=Every night (showcase)
