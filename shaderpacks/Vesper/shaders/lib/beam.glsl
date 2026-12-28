@@ -20,6 +20,17 @@ float supportedDepth(ivec2 pixel,float z){
     float d=texelFetch(shadowtex1,pixel,0).r;
     return float(d>=z && d<.999999);
 }
+
+// The combined depth already includes opaque casters. Only a nearer
+// fragment can require a second depth lookup or a glass colour.
+vec3 openSkyFlux(vec3 q){
+    if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
+    ivec2 pixel=ivec2(q.xy*vec2(textureSize(shadowtex0,0)));
+    if(texelFetch(shadowtex0,pixel,0).r>=q.z)return vec3(1.);
+    if(texelFetch(shadowtex1,pixel,0).r<q.z)return vec3(0.);
+    vec3 filterRGB=texelFetch(shadowcolor0,pixel,0).rgb;
+    return filterRGB.r>.05 ? filterRGB : vec3(1.);
+}
 vec3 solarFlux(vec3 q,float shade,float openAir){
     if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
     ivec2 size=textureSize(shadowtex1,0);

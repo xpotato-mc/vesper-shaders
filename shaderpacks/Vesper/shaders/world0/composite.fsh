@@ -69,7 +69,15 @@ void main(){
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     vec3 sum=vec3(0.);
     float meanSquare=0.;
-    for(int i=0;i<count;i++){
+    if(openAir==1.){
+        for(int i=0;i<count;i++){
+            float t=float(i)+jitter;
+            vec3 flux=openSkyFlux(start+t*stride)*cloudLight(origin+ray*(t*stepSize),sun);
+            sum+=flux;
+            float luma=dot(flux,vec3(.21,.72,.07));
+            meanSquare+=luma*luma;
+        }
+    }else for(int i=0;i<count;i++){
         float t=float(i)+jitter;
         vec3 q=start+t*stride;
         vec3 flux=solarFlux(q,shade,openAir);
