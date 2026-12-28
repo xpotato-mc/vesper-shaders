@@ -54,9 +54,12 @@ vec3 vesperStarRandom(uvec3 cell) {
 vec3 vesperStars(vec3 direction, float pixel, float altitude, int ticks) {
     float density = vesperGalaxy(direction);
     vec3 color = density * vec3(0.057, 0.051, 0.067);
+#ifdef VESPER_NEBULA
+    color += vesperNebula(direction);
+#endif
     for (int i = 0; i < VESPER_STAR_LAYERS; ++i) {
         float layer = float(i);
-        float frequency = 26.0 + 9.0 * layer;
+        float frequency = (26.0 + 9.0 * layer) * sqrt(.01 * float(VESPER_STAR_DENSITY));
         // Rotate the grid to keep shell sampling gaps off the polar axes.
         vec3 axis = normalize(vec3(.37,.81,.46));
         vec3 dir = .6*direction+.8*cross(axis,direction)+.4*axis*dot(axis,direction);
@@ -68,7 +71,7 @@ vec3 vesperStars(vec3 direction, float pixel, float altitude, int ticks) {
         if (abs(depth) > 0.105) continue;
         vec3 tangent = offset - depth * dir;
         float magnitude = fract(dot(h, vec3(51.9, 13.2, 47.1)));
-        float radius = min(0.07, frequency * max(0.000042, pixel * 0.57));
+        float radius = min(.07 * sqrt(.01 * float(VESPER_STAR_DENSITY)), frequency * max(0.000042, pixel * 0.57));
         float radial = dot(tangent, tangent) / (radius * radius);
         float intensity = (0.13 + 0.86 * pow(magnitude, 5.0)) * exp2(-radial);
         intensity *= (1.0 - smoothstep(0.085, 0.105, abs(depth))) / (1.0 + 0.72 * layer);

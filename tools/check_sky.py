@@ -247,7 +247,7 @@ def main():
         with linked(vs, fs.replace("#define VESPER_SKY\n", "")):
             pass
         disabled = fs.replace('#define VESPER_AURORA 1', '#define VESPER_AURORA 0')
-        for key in ('SHOWERS','FIREBALLS','METEORS','VENUS','TWINKLE'):
+        for key in ('SHOWERS','FIREBALLS','METEORS','VENUS','TWINKLE','STORM','CORONA','COMET','NEBULA'):
             disabled = disabled.replace('#define VESPER_'+key+'\n', '')
         with linked(vs, disabled):
             pass

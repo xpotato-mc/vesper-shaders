@@ -1,4 +1,6 @@
 // The standalone sky uses world ticks, including when the day cycle is frozen.
+#define VESPER_STAR_DENSITY 250 // [50 100 150 200 250 300 350 400]
+#define VESPER_BURST 4 // [0 2 4 6]
 #define VESPER_VENUS
 #define VESPER_TWINKLE
 #define VESPER_GALAXY 1.0 // [0.0 0.5 1.0 1.5 2.0]
@@ -81,6 +83,8 @@ vec3 vesperRadiant(int ticks) {
     return normalize(vec3(sin(a),cos(a),-.52));
 }
 
+#include "/lib/wonders.glsl"
+
 // At most one active trail in a slot. Its endpoints stay inside that slot.
 vec3 vesperTrail(vec3 ray, float pixel, int day, int ticks, int span, uint stream) {
     // Mix the time slot into altitude too, otherwise a whole shower starts on one ring.
@@ -110,15 +114,78 @@ vec3 vesperTrail(vec3 ray, float pixel, int day, int ticks, int span, uint strea
     float w = max(.00025,.62*pixel);
     float across = dot(ray,cross(start,travel))/w;
     if (fire) {
-        float fade = 1.-smoothstep(13.,64.,age);
-        float tail = exp2(-.23*across*across - 5.*max(0.,head-along));
-        float flare = exp2(-.065*(across*across+pow(abs(head-along)/w,2.)));
-        return smoothstep(0.,2.,age)*fade*(vec3(1.,.45,.18)*tail*(1.-smoothstep(head,head+3.*w,along))
-            + vec3(2.,1.85,1.45)*flare*(1.-smoothstep(10.,16.,age)));
+        float crossAngle = across*w;
+        if (abs(crossAngle) > .065+8.*w || along > .31+6.*w) return vec3(0);
+        // Keep knots fixed in sky coordinates while gaps open and the wake drifts.
+        float ash = smoothstep(12.,49.,age);
+        float knots = .5+.29*sin(143.*along)+.21*sin(331.*along+1.);
+        float fade = 1.-smoothstep(13.,30.+34.*knots,age);
+        float drift = .004*ash*(sin(64.*along)+.4*sin(177.*along));
+        float lateral = (crossAngle-drift)/(w+.001*ash);
+        float tail = exp2(-.23*lateral*lateral - 5.*max(0.,head-along));
+        float lag = (head-along)/w;
+        float axial = lag * (lag < 0. ? .75 : .135);
+        float flare = exp2(-.34*across*across-axial*axial);
+        vec3 result = smoothstep(0.,2.,age)*fade*(
+            vec3(1.,.45,.18)*tail*smoothstep(-1.5,0.,lag)*mix(1.,.08+knots,ash)
+            + vec3(1.8,1.55,1.15)*flare*(1.-smoothstep(10.,16.,age)));
+        // Two bright daughter trails and smaller sparks break off the moving head.
+        if (age>5. && age<31. && along>.075) {
+            for (int i=0;i<8;++i) {
+                float j = float(i);
+                float birth = 5.+mod(j*2.,5.);
+                float t = age-birth;
+                float life = i<2 ? 22. : 8.+mod(j*7.,6.);
+                if (t<=0. || t>=life) continue;
+                float origin = birth*(.016+.01*h.z);
+                float speed = i<2 ? .012-.002*j : .004+.004*fract(.61*j);
+                float slope = (i%2==0 ? 1. : -1.)*(.21+.10*j);
+                float distanceRun = speed*min(t,10.);
+                float dx = along-origin;
+                float width = max(.00038,w*(i<2 ? .83 : .58));
+                float transverse = (crossAngle-slope*dx)/width;
+                float behind = (distanceRun-dx)/width;
+                float brightness = smoothstep(0.,2.,t)*(1.-smoothstep(life*.35,life,t));
+                float spark = exp2(-.68*transverse*transverse - max(0.,behind)*(i<2 ? .055 : .35));
+                result += mix(vec3(1.45,.83,.41),vec3(1.,.36,.1),j/8.)*
+                    brightness*spark*smoothstep(-1.4,.2,behind)*smoothstep(0.,.006,dx);
+            }
+        }
+        return result;
     }
     float intensity = exp2(-across*across - 24.*max(0.,head-along)) *
         (1.-smoothstep(head,head+w,along))*smoothstep(0.,2.,age)*(1.-smoothstep(10.,19.,age));
     return mix(vec3(.58,.82,1.),vec3(1.,.85,.62),h.y)*intensity;
+}
+
+// Short clusters interleaved with the existing widely scattered meteors.
+vec3 vesperBurst(vec3 ray, float pixel, int day, int ticks, int span) {
+    int slot = ticks/span;
+    int localTick = ticks%span;
+    vec3 seed = vesperStarRandom(uvec3(day,slot,493));
+    float t = float(localTick)-floor(seed.x*float(span-36));
+    if (t<0. || t>=34.) return vec3(0);
+    vec3 r = vesperRadiant(ticks-int(t));
+    if (dot(ray,r)<.60) return vec3(0);
+    vec3 u = normalize(cross(r,vec3(0,1,0)));
+    vec3 v = cross(r,u);
+    vec3 sum = vec3(0);
+    for(int i=0;i<VESPER_BURST;++i) {
+        vec3 h = vesperStarRandom(uvec3(day+19*i,slot+7*i,93+i+37*slot));
+        float age = t-floor(12.*h.y);
+        if (age<=0. || age>=22.) continue;
+        float az = seed.y*6.283185+float(i)*2.4+.65*h.x;
+        vec3 axis = cos(az)*u+sin(az)*v;
+        float along = dot(ray,axis)-(.105+.33*h.z);
+        float w = max(.00022,pixel*(.4+.34*h.x));
+        if (along<0. || along>.25+2.*w) continue;
+        float across = dot(ray,cross(r,axis))/w;
+        float head = min(.25,age*(.012+.009*h.z));
+        float light = exp2(-across*across-18.*max(0.,head-along))*
+            (1.-smoothstep(head,head+w,along))*smoothstep(0.,3.,age)*(1.-smoothstep(12.,22.,age));
+        sum += mix(vec3(.54,.8,1.2),vec3(1.2,.83,.51),h.x)*light;
+    }
+    return sum;
 }
 
 vec3 vesperEvents(vec3 ray, vec3 sun, float pixel, int day, int ticks, float darkness) {
@@ -131,15 +198,28 @@ vec3 vesperEvents(vec3 ray, vec3 sun, float pixel, int day, int ticks, float dar
 #endif
     if (darkness>.001) {
 #ifdef VESPER_SHOWERS
+#ifdef VESPER_STORM
+        if(day%64==37) light += darkness*vesperStorm(ray,pixel,ticks);
+#endif
         int phase = day%16;
-        if (phase>=4 && phase<=6)
+        if (phase>=4 && phase<=6) {
             light += darkness*vesperTrail(ray,pixel,day,ticks,phase==5 ? 100 : 300,2u);
+#if VESPER_BURST > 0
+            light += darkness*vesperBurst(ray,pixel,day,ticks,phase==5 ? 150 : 450);
+#endif
+        }
+#endif
+#ifdef VESPER_COMET
+        light += darkness*vesperComet(ray,day,ticks,pixel);
 #endif
 #ifdef VESPER_FIREBALLS
         if (day%40==13) light += darkness*vesperTrail(ray,pixel,day,ticks,24000,3u);
 #endif
 #if VESPER_AURORA > 0
         vec3 curtain = darkness*vesperCurtain(ray,day,ticks,temperature);
+#ifdef VESPER_CORONA
+        if(day%64==25) curtain += darkness*vesperGreatAurora(ray,ticks);
+#endif
 #ifdef VESPER_WATER_RAY
         // Compensate for blending emission in display RGB at low Fresnel weights.
         curtain *= mix(1.,3.5,smoothstep(.12,.55,ray.y));

@@ -69,3 +69,11 @@ option.VESPER_AURORA=オーロラ
 value.VESPER_AURORA.0=オフ
 value.VESPER_AURORA.1=気温と活動周期に従う
 value.VESPER_AURORA.2=毎晩（観賞用）
+
+option.VESPER_STAR_DENSITY=星の密度 (%)
+option.VESPER_STAR_DENSITY.comment=100 で従来の密度。変更すると星の配置も変わります。
+option.VESPER_BURST=流星群の一斉出現数
+option.VESPER_STORM=大流星雨
+option.VESPER_COMET=大彗星
+option.VESPER_CORONA=極大オーロラ
+option.VESPER_NEBULA=星雲

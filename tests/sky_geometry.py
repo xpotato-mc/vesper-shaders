@@ -32,7 +32,24 @@ void main() {
         && length(vesperCurtain(-north,9,18000,1.)) == 0.;
     bool fire = length(vesperTrail(north,.002,13,18009,24000,3u)) > .01
         && length(vesperTrail(north,.002,13,18065,24000,3u)) == 0.;
-    bool shower = abs(length(vesperRadiant(int(gl_FragCoord.x)*160))-1.) < .00001;
+    // Sample a daughter away from the main axis and the first burst meteor.
+    vec3 track = normalize(vec3(.85,-.4,-.3));
+    float dx = .069;
+    float pos = 5.*(.016+.01*vesperStarRandom(uvec3(13,0,3)).z)+dx;
+    vec3 split = north*sqrt(1.-pos*pos-.21*.21*dx*dx)+track*pos+cross(north,track)*.21*dx;
+    fire = fire && length(vesperTrail(split,.002,13,18011,24000,3u))>.15
+        && length(vesperTrail(split,.002,13,18031,24000,3u))<.001;
+    vec3 seed = vesperStarRandom(uvec3(5,120,493));
+    vec3 bh = vesperStarRandom(uvec3(5,120,93+37*120));
+    int first = 18000+int(seed.x*114.);
+    vec3 rad = vesperRadiant(first);
+    vec3 right = normalize(cross(rad,vec3(0,1,0)));
+    float angle = seed.y*6.283185+.65*bh.x;
+    float bpos = .105+.33*bh.z+6.*(.012+.009*bh.z);
+    vec3 bray = rad*sqrt(1.-bpos*bpos)+bpos*(cos(angle)*right+sin(angle)*cross(rad,right));
+    bool burst = length(vesperBurst(bray,.002,5,first+int(12.*bh.y)+6,150))>.15
+        && length(vesperBurst(bray,.002,5,first+35,150))==0.;
+    bool shower = burst && abs(length(vesperRadiant(int(gl_FragCoord.x)*160))-1.) < .00001;
     // At midnight the bright galactic core must be above the eastern horizon.
     bool galaxy = vesperGalaxy(vesperToStars(-noon)*vec3(.8,.6,0)) >
                   vesperGalaxy(vesperToStars(-noon)*vec3(-.8,-.6,0));
@@ -51,7 +68,31 @@ void main() {
         trails = trails && (slot==175 ? y>.8 : y<.6)
              && length(vesperTrail(head,.002,5,tick,100,2u))>.1;
     }
-    skyColor = vec4(rotation && venus && galaxy, solar && aurora, lunar && fire, cycle && shower && trails);
+    vec3 nucleus = normalize(vec3(-1.,.57,0.));
+    bool comet = length(vesperComet(nucleus,19,18000,.002))>1.
+        && length(vesperComet(nucleus,83,18000,.002))>1.
+        && length(vesperComet(nucleus,22,18000,.002))==0.;
+    vec3 cloud = vec3(0.,-.6,.8);
+    bool nebula = length(vesperNebula(cloud))>.001 && length(vesperNebula(-cloud))==0.;
+    bool corona = length(vesperGreatAurora(noon,18000))>.001
+        && length(vesperGreatAurora(vec3(1.,0.,0.),18000))==0.;
+    // At least one of the first 20 sectors must have a bright head at peak.
+    vec3 pole = vesperRadiant(18000);
+    vec3 ex = normalize(cross(pole,vec3(0,1,0)));
+    bool storm = false;
+    for(int i=0;i<20;i++) {
+        int stamp = 18000+i*13;
+        vec3 h = vesperStarRandom(uvec3(i,stamp/40,stamp/40*37+i*97));
+        float age = float(stamp%40)-floor(12.*h.x);
+        if(age<4. || age>16.) continue;
+        float az = ((float(i)+.22+.56*h.y)/20.-.5)*2.*vesperPi;
+        float x = .115+.34*h.z+min(.30,age*(.012+.006*h.z));
+        vec3 head = pole*sqrt(1.-x*x)+x*(ex*cos(az)+cross(pole,ex)*sin(az));
+        storm = storm || (length(vesperStorm(head,.002,18000))>.1
+            && length(vesperStorm(head,.002,15000))==0.);
+    }
+    skyColor = vec4(rotation && venus && galaxy && nebula, solar && aurora && corona,
+        lunar && fire && comet, cycle && shower && trails && storm);
 }
 """
 
@@ -63,6 +104,6 @@ with context(128, 1), linked(vertex, fragment) as program:
         0, 0, 128, 1, 0x1908, 0x1401, data)
     for i, value in enumerate(data.raw):
         if value != 255:
-            raise AssertionError((i // 4, ('rotation/Venus/galaxy', 'solar/aurora', 'lunar/fireball', 'wrap/radiant/trails')[i % 4]))
+            raise AssertionError((i // 4, ('rotation/Venus/galaxy/nebula', 'solar/aurora/corona', 'lunar/fireball/comet', 'wrap/radiant/trails/storm')[i % 4]))
     gl('UseProgram', None, c_uint)(0)
     print('Sky geometry, Venus, aurora, fireball, radiant and cycles passed for 128 directions')

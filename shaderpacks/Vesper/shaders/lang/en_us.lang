@@ -69,3 +69,11 @@ option.VESPER_AURORA=Aurora
 value.VESPER_AURORA.0=Off
 value.VESPER_AURORA.1=Climate and activity cycle
 value.VESPER_AURORA.2=Every night (showcase)
+
+option.VESPER_STAR_DENSITY=Star density (%)
+option.VESPER_STAR_DENSITY.comment=100 restores the original density. Changing density also changes star positions.
+option.VESPER_BURST=Meteors per burst
+option.VESPER_STORM=Meteor storm
+option.VESPER_COMET=Great comet
+option.VESPER_CORONA=Auroral outburst
+option.VESPER_NEBULA=Nebula
