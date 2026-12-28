@@ -6,7 +6,7 @@
 
 Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。同じ建物でも、灯りのついた部屋には家具が浮かび、隣の空き部屋は暗いまま。雨の夜には、色ガラス越しの灯りが運河の水面を染めます。
 
-[開発ロードマップと0.3.1の観測手順](ROADMAP.md)
+[開発ロードマップと天体の観測手順](ROADMAP.md)
 
 ## ダウンロード
 
@@ -22,13 +22,13 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 ### シェーダーの導入
 
-1. Minecraft 1.21.1 用の [Iris](https://irisshaders.dev/) と対応する Sodium を導入し、一度ゲームを起動します。Principia の MOD は不要です。
+1. Minecraft 1.21.1 用の [Iris](https://irisshaders.dev/) と対応する Sodium を導入し、一度ゲームを起動します。
 2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`Vesper-Shaders-v0.3.1-mc1.21.1.zip` を展開せずに `shaderpacks` に入れます。
 3. 一覧から Vesper を選んで適用します。最初は「標準」で、水辺から空を見上げてみてください。雲と水面の波が動き、夕方になると両方が橙色に染まります。
 
 ### リソースパックの導入
 
-Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えます。Iris やシェーダーは不要です。
+Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えます。
 
 1. 「設定」→「リソースパック」からパックフォルダーを開きます。
 2. `Vesper-Particles-v0.1.0-mc1.21.1.zip` を入れ、一覧で有効にして「完了」を押します。
@@ -37,14 +37,14 @@ Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えま�
 
 ### Vesper Pacing の導入（任意）
 
-Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mods` に入れます。旧版は先に外してください。シェーダーなしでも使えます。
+Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mods` に入れます。
 
 - [NeoForge 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-neoforge-1.21.1.jar)　NeoForge 21.1.268 で Iris と Sodium を併用して確認しました。
-- [Fabric 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-fabric-1.21.1.jar)　Fabric Loader 0.19.5 以上が必要です。Fabric API は不要です。Fabric での Iris 併用は未検証です。
+- [Fabric 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-fabric-1.21.1.jar)　Fabric Loader 0.19.5 以上が必要です。Fabric での Iris 併用は未検証です。
 
-起動引数は不要です。ビデオ設定で垂直同期をオフにし、最大フレームレートを選ぶと、プレイ中の上限変更にも追従します。無制限または垂直同期オンの場合は Minecraft の標準制御に戻ります。
+ビデオ設定で垂直同期をオフにし、最大フレームレートを選ぶと、プレイ中の上限変更にも追従します。無制限または垂直同期オンの場合は Minecraft の標準制御に戻ります。
 
-**144 FPS にする例**　ゲーム側の上限を 150 FPS に設定し、初回起動後に `config/vesper-pacing.properties` の `maxFps=0` を `maxFps=144` に変更して再起動します。ゲーム側とファイル側の上限のうち、低い方が適用されます。[設定の詳細と旧版からの移行](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)
+**144 FPS にする例**　ゲーム側の上限を 150 FPS に設定し、初回起動後に `config/vesper-pacing.properties` の `maxFps=0` を `maxFps=144` に変更して再起動します。ゲーム側とファイル側の上限のうち、低い方が適用されます。[Pacing の設定と動作条件](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)
 
 ## 一室だけ明かりをつける
 
@@ -76,7 +76,7 @@ Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mo
 
 ![南の空に広がる青と赤紫の星雲を左右に見渡す様子](docs/images/nebula.gif)
 
-晴れた夜、開けた湖で `/time set 114000` を試してみてください。南の空には星雲が、東の空には天の川の明るい部分が見えます。**0.3.1 では、星雲と天の川の淡い色が水面にも映りやすくなりました。** 水面反射をオンにして、水平線から約 37° 上と下を見比べてみてください。
+晴れた夜、開けた湖で `/time set 114000` を試してみてください。南の空には星雲が、東の空には天の川の明るい部分が見えます。水面反射をオンにすると、星雲や天の川の淡い色が湖面にも映ります。水平線から上下約 37° の位置を見比べてみてください。
 
 ### 大彗星
 
@@ -86,7 +86,7 @@ Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mo
 
 ### オーロラ
 
-![星空に広がる青緑と紫のオーロラ。Vesper 0.3.1 の空の描画例](docs/images/aurora.gif)
+![星空に広がる青緑と紫のオーロラ](docs/images/aurora.gif)
 
 強いオーロラを観察するには、`/time set 618000` で北の空を見上げてください。光の帯の揺らぎが分かるように、映像では時間を通常の6倍で進めています。
 
