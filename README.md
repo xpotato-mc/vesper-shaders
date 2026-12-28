@@ -1,8 +1,8 @@
 # Vesper（宵）
 
-[![Release](https://img.shields.io/github/v/release/xpotato-mc/vesper-shaders)](https://github.com/xpotato-mc/vesper-shaders/releases/latest) [![Vesper](https://github.com/xpotato-mc/vesper-shaders/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/xpotato-mc/vesper-shaders/actions/workflows/build.yml) [![Iris](https://img.shields.io/badge/Iris-Minecraft_Java_1.21.1-44547a)](https://irisshaders.dev/) [![License](https://img.shields.io/badge/License-All_Rights_Reserved-555)](LICENSE)
+![Vesper Shaders — 宵のロゴと夕暮れのゲーム画面](docs/brand/vesper-banner.svg)
 
-![夜の集合住宅。灯りがともった部屋と暗い部屋が階ごとに並ぶ](docs/images/night.jpg)
+[![Release](https://img.shields.io/github/v/release/xpotato-mc/vesper-shaders)](https://github.com/xpotato-mc/vesper-shaders/releases/latest) [![Vesper](https://github.com/xpotato-mc/vesper-shaders/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/xpotato-mc/vesper-shaders/actions/workflows/build.yml) [![Iris](https://img.shields.io/badge/Iris-Minecraft_Java_1.21.1-44547a)](https://irisshaders.dev/) [![License](https://img.shields.io/badge/License-All_Rights_Reserved-555)](LICENSE)
 
 Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。同じ建物でも、灯りのついた部屋には家具が浮かび、隣の空き部屋は暗いまま。雨の夜には、色ガラス越しの灯りが運河の水面を染めます。
 
@@ -46,6 +46,8 @@ Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mo
 
 ## 一室だけ明かりをつける
 
+![夜の集合住宅。灯りがともった部屋と暗い部屋が階ごとに並ぶ](docs/images/night.jpg)
+
 | 消灯 | 点灯 |
 |---|---|
 | ![中央の部屋の照明を消した状態](docs/images/unlit.jpg) | ![中央の部屋の壁と本棚が照らされた状態](docs/images/lit.jpg) |
@@ -82,7 +84,7 @@ Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mo
 
 水面を浅い角度で見ると映り込みが強まり、上からのぞくと水底が透けて見えます。夜は雲の厚さに応じて、水面に映る月や星も暗くなります。
 
-掲載画像はすべて専用ワールドで撮影したゲーム画面です。撮影時は 1920×1080、最高画質、洞窟の光の筋の強さ 1.25。日食は画角 4.5°、月食は 14° に撮影用カメラで拡大しました。掲載用に一部を縮小し、JPEG に変換しています。
+ゲーム画面はすべて専用ワールドで撮影したゲーム画面です。撮影時は 1920×1080、最高画質、洞窟の光の筋の強さ 1.25。日食は画角 4.5°、月食は 14° に撮影用カメラで拡大しました。掲載用に一部を縮小し、JPEG に変換しています。
 
 ## 画質を選ぶ
 
@@ -102,6 +104,10 @@ JDK 21 で `./gradlew clean check lightProbe vesper vesperParticles` を実行�
 - [フレーム時間の計測と最適化方針](docs/performance.md)
 - [照明・色調・天体の設計](docs/lighting.md)
 - [瞬間光源の設計](docs/transient-light.md)（Java の比較試験用。配布パックには含まれません）
+
+## ブランド素材
+
+[アイコン・ロゴ・バナーのSVG原本と書き出し画像](docs/brand/README.md)を用意しています。
 
 ## 利用条件
 
