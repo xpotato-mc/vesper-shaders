@@ -53,7 +53,7 @@ vec3 vesperStarRandom(uvec3 cell) {
 
 vec3 vesperStars(vec3 direction, float pixel, float altitude, int ticks) {
     float density = vesperGalaxy(direction);
-    vec3 color = density * vec3(0.026, 0.024, 0.030);
+    vec3 color = density * vec3(0.057, 0.051, 0.067);
     for (int i = 0; i < VESPER_STAR_LAYERS; ++i) {
         float layer = float(i);
         float frequency = 26.0 + 9.0 * layer;

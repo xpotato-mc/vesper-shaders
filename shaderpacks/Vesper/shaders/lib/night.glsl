@@ -10,7 +10,7 @@ uniform float temperature;
 
 float vesperGalaxy(vec3 d) {
     float lat = dot(d, normalize(vec3(.48,-.64,.60)));
-    float core = pow(max(0.,dot(d,vec3(.8,.6,0))), 6.);
+    float core = pow(max(0.,dot(d,vec3(-.8,-.6,0))), 6.);
     float clouds = sin(31.*d.x + 4.*sin(13.*d.z)) * sin(42.*d.y + 3.*d.x);
     float lane = lat + .033*sin(12.*d.x + 5.*d.z) + .018*clouds;
     float dust = exp2(-950.*lane*lane) * (.48 + .24*clouds);
@@ -83,7 +83,9 @@ vec3 vesperRadiant(int ticks) {
 
 // At most one active trail in a slot. Its endpoints stay inside that slot.
 vec3 vesperTrail(vec3 ray, float pixel, int day, int ticks, int span, uint stream) {
-    vec3 h = vesperStarRandom(uvec3(day,ticks/span,stream));
+    // Mix the time slot into altitude too, otherwise a whole shower starts on one ring.
+    uint slot = uint(ticks/span);
+    vec3 h = vesperStarRandom(uvec3(uint(day),slot,stream+37u*slot));
     bool fire = stream==3u;
     float age = fire ? float(ticks-18000) : float(ticks%span) - floor(h.x*float(span-30));
     if (age < 0. || age >= (fire ? 64. : 19.)) return vec3(0);
@@ -137,7 +139,12 @@ vec3 vesperEvents(vec3 ray, vec3 sun, float pixel, int day, int ticks, float dar
         if (day%40==13) light += darkness*vesperTrail(ray,pixel,day,ticks,24000,3u);
 #endif
 #if VESPER_AURORA > 0
-        light += darkness*vesperCurtain(ray,day,ticks,temperature);
+        vec3 curtain = darkness*vesperCurtain(ray,day,ticks,temperature);
+#ifdef VESPER_WATER_RAY
+        // Compensate for blending emission in display RGB at low Fresnel weights.
+        curtain *= mix(1.,3.5,smoothstep(.12,.55,ray.y));
+#endif
+        light += curtain;
 #endif
     }
     return light;
