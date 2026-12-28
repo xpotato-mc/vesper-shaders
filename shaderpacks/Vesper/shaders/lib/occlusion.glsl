@@ -1,15 +1,17 @@
 // Stop at the light cell. Starting just outside the receiver avoids self-shadowing.
-vec3 transmission(vec3 start,ivec3 target){
+vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     vec3 ray=vec3(target)+.5-start;
     ivec3 cell=ivec3(floor(start)), stepDir=ivec3(sign(ray));
     vec3 delta=1./max(abs(ray),vec3(1e-7));
     vec3 next=(.5+sign(ray)*(.5-fract(start)))*delta;
     vec3 pass=vec3(1.);
     float entry=0.;
-    float distanceToLamp=length(ray);
-    for(int i=0;i<24;i++){
+    // The start is within 35.035 blocks of [44,52) on every axis.
+    // Steps are monotone toward an in-grid light, so every cell is in bounds.
+    // At most floor(sqrt(3)*7.9 + 1.5) = 15 grid crossings.
+    for(int i=0;i<16;i++){
         if(all(equal(cell,target)))return pass;
-        if(!insideGrid(cell))return vec3(1.);
+
         uint id=imageLoad(vesperGrid,cell).r;
         if(id==1u)return vec3(0.);
         float nearest=min(next.x,min(next.y,next.z));
@@ -30,11 +32,21 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     vec3 start=gridPos(p)+n*.035;
     float edge=length(p);
     if(edge>=35.)return vec3(1.);
-    // Cover the entire falloff sphere even across grid boundaries.
     const float radius=7.9;
     vec3 size=vec3(cellSize);
-    ivec3 lo=max(ivec3(0),ivec3(floor((start-radius+.5)/size)));
-    ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+radius-.5)/size)));
+    // Project the front hemisphere onto each axis. On the rear side
+    // the furthest possible lamp lies on the equator perpendicular to n.
+    // Use the other two components to avoid cancellation near axial faces.
+    // Walls also count blocked lamps, so they require the full sphere.
+    vec3 lower=vec3(radius), upper=vec3(radius);
+    if(!solidWall){
+        vec3 sq=n*n;
+        vec3 back=min(vec3(radius),radius*sqrt((sq.yzx+sq.zxy)/max(dot(n,n),1.e-12))+.001);
+        lower=mix(lower,back,greaterThan(n,vec3(0.)));
+        upper=mix(upper,back,lessThan(n,vec3(0.)));
+    }
+    ivec3 lo=max(ivec3(0),ivec3(floor((start-lower+.5)/size)));
+    ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+upper-.5)/size)));
     float total=0., strongest=0.;
     vec3 sum=vec3(0.);
     uint range=((1u<<(hi.y+1))-1u)&~((1u<<lo.y)-1u);
@@ -50,10 +62,13 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
         ivec3 cell=lampBase+index;
         uint first=imageLoad(vesperGrid,cell).r;
 
-        for(int slot=0;slot<3;slot++){
-            uint code=slot==0 ? first : imageLoad(vesperGrid,cell+ivec3(12*slot,0,0)).r;
+        uint last=imageLoad(vesperGrid,cell+ivec3(12,0,0)).r^0x1fffffu;
+        uint flame=imageLoad(vesperGrid,cell+ivec3(24,0,0)).r;
+        // The two atomic extrema coincide when the cell has just one lamp.
+        int count=flame!=0u?3:(last==first?1:2);
+        for(int slot=0;slot<count;slot++){
+            uint code=slot==0 ? first : (slot==1 ? last : flame);
             if((code&0x200000u)==0u)continue;
-            if(slot==1)code^=0x1fffffu;
             if(slot==1 && (code==first || (code>>21)!=1u))continue;
             ivec3 lamp=ivec3(code&127u,(code>>7)&127u,(code>>14)&127u);
             vec3 d=vec3(lamp)+.5-start;
@@ -66,7 +81,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
             weight/=1.+dist*dist;
             total+=weight;
             if(facing>0.){
-                vec3 pass=transmission(start,lamp);
+                vec3 pass=transmission(start,lamp,dist);
                 sum+=weight*pass;
                 if(slot==2){
                     vec3 hue=(code&0x400000u)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);

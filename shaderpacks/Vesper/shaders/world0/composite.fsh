@@ -59,6 +59,9 @@ void main(){
     vec3 finish=shadowCoord(origin+ray*distanceToEnd);
     // Short indoor rays need fewer samples. Long rays through shade resolve narrow gaps.
     float shade=1.-smoothstep(32.,200.,float(eyeBrightnessSmooth.y));
+    // Only background pixels viewed from a sunlit location can relax
+    // receiver checks. Foreground geometry and caves keep the original test.
+    float openAir=step(.999999,depth)*smoothstep(.0,.065,ray.y)*smoothstep(200.,236.,float(eyeBrightnessSmooth.y));
     int budget=VESPER_SHAFT_STEPS+int(float(VESPER_SHAFT_STEPS*2)*shade);
     int count=min(budget,max(3,int(ceil(distanceToEnd*1.35))));
     float stepSize=distanceToEnd/float(count);
@@ -66,10 +69,18 @@ void main(){
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     vec3 sum=vec3(0.);
     float meanSquare=0.;
-    for(int i=0;i<count;i++){
+    if(openAir==1.){
+        for(int i=0;i<count;i++){
+            float t=float(i)+jitter;
+            vec3 flux=openSkyFlux(start+t*stride)*cloudLight(origin+ray*(t*stepSize),sun);
+            sum+=flux;
+            float luma=dot(flux,vec3(.21,.72,.07));
+            meanSquare+=luma*luma;
+        }
+    }else for(int i=0;i<count;i++){
         float t=float(i)+jitter;
         vec3 q=start+t*stride;
-        vec3 flux=solarFlux(q,shade);
+        vec3 flux=solarFlux(q,shade,openAir);
         if(!any(greaterThan(flux,vec3(0.))))continue;
         flux*=cloudLight(origin+ray*(t*stepSize),sun);
         sum+=flux;
@@ -82,6 +93,8 @@ void main(){
     float phase=.21+.79*pow(max(dot(ray,sun),0.),5.);
     float day=smoothstep(.025,.14,sun.y)*(1.-rainStrength)*(1.-immersion);
     vec3 tint=mix(vec3(.47,.30,.16),vec3(.32,.31,.29),smoothstep(.05,.42,sun.y));
+    float alignment=length(ray-sun);
+    phase*=mix(1.,.18+.40*smoothstep(.025,.35,alignment),openAir);
     color.rgb+=tint*phase*(sum/float(count))*(1.-exp(-distanceToEnd*.048))
                *day*(1.15+.85*contrast);
     // The camera light level only adjusts scattering strength, never the path.
@@ -92,4 +105,3 @@ void main(){
 #endif
 #endif
 }
-

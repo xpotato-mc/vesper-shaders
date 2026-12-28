@@ -1,4 +1,10 @@
 const int shadowMapResolution = 2048; // [1024 2048 4096]
+// 96 cells, snapped every 8 blocks: max reach 52 plus a 4-block margin.
+#ifdef VESPER_FAR_CULLING
+#ifdef IRIS_FEATURE_REVERSED_CULLING
+const float voxelDistance = 56.0;
+#endif
+#endif
 const float shadowDistance = 96.0; // [64.0 96.0 128.0 160.0]
 uniform mat4 shadowProjection;
 uniform mat4 shadowModelView;

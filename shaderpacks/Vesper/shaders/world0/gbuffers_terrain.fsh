@@ -4,6 +4,7 @@
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 #extension GL_ARB_shader_image_load_store : require
 #define VESPER_GRID_ACTIVE
+#define VESPER_GRID_READ
 #endif
 #endif
 #include "/lib/shade.glsl"

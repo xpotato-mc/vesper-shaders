@@ -58,23 +58,32 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
     float lo=0.;
     for(int i=1;i<=18;i++){
         float hi=.09*float(i*i)+.12*float(i);
-        vec2 hit=vec2(0.);
-        float error=100.;
-        for(int j=0;j<5;j++){
-            float t=j==0?hi:(hi+lo)*.5;
+        // March once per coarse step. Enter the dependent bisection loop
+        // only after crossing the scene depth.
+        vec3 probe=start+hi*dir;
+        vec4 projected=gbufferProjection*vec4(probe,1.);
+        if(projected.w<=.01)return env;
+        vec2 hit=.5+.5*projected.xy/projected.w;
+        if(any(greaterThan(abs(hit-.5),vec2(.499))))return env;
+        vec4 samplePos=gbufferProjectionInverse*vec4(2.*hit-1.,textureLod(depthtex1,hit,0.).r*2.-1.,1.);
+        float error=samplePos.z/max(1e-6,samplePos.w)-probe.z;
+        if(!(error>0.)){lo=hi;continue;}
+        for(int j=0;j<4;j++){
+            float t=(hi+lo)*.5;
             vec3 p=start+t*dir;
             vec4 clip=gbufferProjection*vec4(p,1.);
-            if(clip.w<=.01) return env;
+            if(clip.w<=.01)return env;
             vec2 q=.5+.5*clip.xy/clip.w;
-            if(any(greaterThan(abs(q-.5),vec2(.499)))) return env;
+            if(any(greaterThan(abs(q-.5),vec2(.499))))return env;
             vec4 b=gbufferProjectionInverse*vec4(2.*q-1.,textureLod(depthtex1,q,0.).r*2.-1.,1.);
             float delta=b.z/max(1e-6,b.w)-p.z;
             if(delta>0.){hi=t;hit=q;error=delta;}
-            else {lo=t; if(j==0)break;}
+            else lo=t;
         }
         if(error<100.){
             float edge=max(abs(hit.x-.5),abs(hit.y-.5));
             float weight=(1.-smoothstep(.40,.5,edge))*(1.-smoothstep(.12,.54,error));
+            if(weight<=0.)return env;
             vec4 reflected=textureLod(colortex4,hit,0.);
             if(!(reflected.a<-.99) || any(isnan(reflected.rgb)) || any(isinf(reflected.rgb))) return env;
             confidence=weight;
@@ -104,11 +113,19 @@ void main() {
         if(dot(n,view)>0.) n=-n;
         vec3 world=cameraPosition+relativePos;
         float side=1.-smoothstep(.20,.85,abs(n.y));
-        vec3 top=vesperWave(world.xz,frameTimeCounter);
-        vec2 wallUV=vec2(dot(world.xz,vec2(n.z,-n.x)),world.y+frameTimeCounter*1.32);
-        vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
-        vec3 tilt=mix(vec3(top.x,0.,top.z),
-                      vec3(n.z*wall.x,wall.z,-n.x*wall.x)*1.35,side);
+        // Horizontal water and vertical falls need only one set of waves.
+        vec3 tilt=vec3(0.);
+        if(d<68.){
+            if(side<1.){
+                vec3 top=vesperWave(world.xz,frameTimeCounter);
+                tilt=vec3(top.x,0.,top.z);
+            }
+            if(side>0.){
+                vec2 wallUV=vec2(dot(world.xz,vec2(n.z,-n.x)),world.y+frameTimeCounter*1.32);
+                vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
+                tilt=mix(tilt,vec3(n.z*wall.x,wall.z,-n.x*wall.x)*1.35,side);
+            }
+        }
         vec3 normal=normalize(n+tilt*(1.-smoothstep(16.,68.,d)));
         float cosI=clamp(dot(-view,normal),0.,1.);
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(depthtex1,0));
@@ -187,5 +204,3 @@ void main() {
     }
     result.rgb=mix(result.rgb,fogColor,smoothstep(.72*far,far,d));
 }
-
-
