@@ -39,7 +39,7 @@ vec3 waterSky(vec3 ray,vec3 sun,vec3 surface){
 #ifdef VESPER_SKY
     if(ray.y<=.035)return fogColor;
     vec3 moon=vesperMoon(sun,worldDay,worldTime);
-    vec3 c=vesperSkyExternal(ray,sun,moon,vesperToStars(sun),rainStrength);
+    vec3 c=vesperSkyTimed(ray,sun,moon,vesperToStars(sun),rainStrength,worldDay,worldTime);
 #if VESPER_CLOUD_STEPS > 0
     c=vesperClouds(c,ray,sun,vesperSolarCoverage(sun,moon),surface,frameTimeCounter,rainStrength);
 #endif
