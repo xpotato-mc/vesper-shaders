@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="vesper_pacing"
+version="0.1.0-alpha.1"
+displayName="Vesper Pacing (120 FPS)"
+displayTest="IGNORE_ALL_VERSION"
+[[dependencies.vesper_pacing]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="CLIENT"
+[[mixins]]
+config="vesper_pacing.mixins.json"
