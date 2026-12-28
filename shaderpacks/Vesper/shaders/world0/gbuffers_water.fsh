@@ -75,6 +75,7 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
         if(error<100.){
             float edge=max(abs(hit.x-.5),abs(hit.y-.5));
             float weight=(1.-smoothstep(.40,.5,edge))*(1.-smoothstep(.12,.54,error));
+            if(weight<=0.)return env;
             vec4 reflected=textureLod(colortex4,hit,0.);
             if(!(reflected.a<-.99) || any(isnan(reflected.rgb)) || any(isinf(reflected.rgb))) return env;
             confidence=weight;
@@ -104,11 +105,19 @@ void main() {
         if(dot(n,view)>0.) n=-n;
         vec3 world=cameraPosition+relativePos;
         float side=1.-smoothstep(.20,.85,abs(n.y));
-        vec3 top=vesperWave(world.xz,frameTimeCounter);
-        vec2 wallUV=vec2(dot(world.xz,vec2(n.z,-n.x)),world.y+frameTimeCounter*1.32);
-        vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
-        vec3 tilt=mix(vec3(top.x,0.,top.z),
-                      vec3(n.z*wall.x,wall.z,-n.x*wall.x)*1.35,side);
+        // Horizontal water and vertical falls need only one set of waves.
+        vec3 tilt=vec3(0.);
+        if(d<68.){
+            if(side<1.){
+                vec3 top=vesperWave(world.xz,frameTimeCounter);
+                tilt=vec3(top.x,0.,top.z);
+            }
+            if(side>0.){
+                vec2 wallUV=vec2(dot(world.xz,vec2(n.z,-n.x)),world.y+frameTimeCounter*1.32);
+                vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
+                tilt=mix(tilt,vec3(n.z*wall.x,wall.z,-n.x*wall.x)*1.35,side);
+            }
+        }
         vec3 normal=normalize(n+tilt*(1.-smoothstep(16.,68.,d)));
         float cosI=clamp(dot(-view,normal),0.,1.);
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(depthtex1,0));
@@ -187,5 +196,3 @@ void main() {
     }
     result.rgb=mix(result.rgb,fogColor,smoothstep(.72*far,far,d));
 }
-
-

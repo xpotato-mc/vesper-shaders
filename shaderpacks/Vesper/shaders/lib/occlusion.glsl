@@ -1,15 +1,17 @@
 // Stop at the light cell. Starting just outside the receiver avoids self-shadowing.
-vec3 transmission(vec3 start,ivec3 target){
+vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     vec3 ray=vec3(target)+.5-start;
     ivec3 cell=ivec3(floor(start)), stepDir=ivec3(sign(ray));
     vec3 delta=1./max(abs(ray),vec3(1e-7));
     vec3 next=(.5+sign(ray)*(.5-fract(start)))*delta;
     vec3 pass=vec3(1.);
     float entry=0.;
-    float distanceToLamp=length(ray);
-    for(int i=0;i<24;i++){
+    // The start is within 35.035 blocks of [44,52) on every axis.
+    // Steps are monotone toward an in-grid light, so every cell is in bounds.
+    // At most floor(sqrt(3)*7.9 + 1.5) = 15 grid crossings.
+    for(int i=0;i<16;i++){
         if(all(equal(cell,target)))return pass;
-        if(!insideGrid(cell))return vec3(1.);
+
         uint id=imageLoad(vesperGrid,cell).r;
         if(id==1u)return vec3(0.);
         float nearest=min(next.x,min(next.y,next.z));
@@ -77,7 +79,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
             weight/=1.+dist*dist;
             total+=weight;
             if(facing>0.){
-                vec3 pass=transmission(start,lamp);
+                vec3 pass=transmission(start,lamp,dist);
                 sum+=weight*pass;
                 if(slot==2){
                     vec3 hue=(code&0x400000u)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
@@ -91,3 +93,4 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     fire*=1.-smoothstep(27.,35.,edge);
     return mix(vec3(1.),sum/max(total,1e-7),.94*strongest*(1.-smoothstep(27.,35.,edge)));
 }
+

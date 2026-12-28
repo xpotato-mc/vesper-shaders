@@ -32,9 +32,11 @@ vec3 solarFlux(vec3 q,float shade){
     if(shade>.1){
         if(any(lessThan(pixel,ivec2(1))) || any(greaterThanEqual(pixel,size-1)))return vec3(0.);
         float horizontal=supportedDepth(pixel+ivec2(1,0),q.z)+supportedDepth(pixel-ivec2(1,0),q.z);
+        if(horizontal==0.)return vec3(0.);
         float vertical=supportedDepth(pixel+ivec2(0,1),q.z)+supportedDepth(pixel-ivec2(0,1),q.z);
         confidence*=min(1.,min(horizontal,vertical))*(horizontal+vertical)*.25;
     }
+    if(confidence<=0.)return vec3(0.);
     vec3 pass=vec3(1.);
     if(caster.r>.05 && texelFetch(shadowtex0,pixel,0).r<q.z)pass=caster.rgb;
     return confidence*pass;

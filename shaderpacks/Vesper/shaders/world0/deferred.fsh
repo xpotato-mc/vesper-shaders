@@ -54,6 +54,7 @@ vec3 traceWet(vec3 start,vec3 stepDir,vec3 sky,float pool){
                 if(gap>0.0){ t=m; q=s; dz=gap; } else prev=m;
             }
             float confidence=(1.0-smoothstep(.09,.35,dz))*smoothstep(.0,.07,min(border.x,border.y));
+            if(confidence<=0.)return sky;
             vec2 r=vec2(.001,.004)*(1.0-pool);
             vec3 scene=.5*textureLod(colortex0,q,0.0).rgb+
                 .25*(textureLod(colortex0,q+r,0.0).rgb+textureLod(colortex0,q-r,0.0).rgb);
@@ -79,7 +80,8 @@ void wetGround(){
     float basin=.63*field(v*.062+13.0)+.29*field(v*.24-7.0)+.08*field(xz*1.1);
     float pool=smoothstep(.56,.66,basin-.29*(1.0-wetness));
     float wet=mask.r*(1.0-smoothstep(58.0,96.0,dist));
-    vec3 n=normalize(mix(vec3(0,1,0),vesperWave(xz,frameTimeCounter),(.08+.23*rainStrength)*pool));
+    vec3 n=vec3(0,1,0);
+    if(pool>0.)n=normalize(mix(n,vesperWave(xz,frameTimeCounter),(.08+.23*rainStrength)*pool));
     vec3 ray=normalize(rel);
     float rim=pow(1.0-clamp(dot(-ray,n),0.0,1.0),3.0);
     vec3 sun=normalize(mat3(gbufferModelViewInverse)*sunPosition);
