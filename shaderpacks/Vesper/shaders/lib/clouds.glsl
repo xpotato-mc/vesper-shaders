@@ -2,14 +2,12 @@
 // Periodic lattice. The two wind components travel exactly one
 // tile per hour. Repeating the field every 3600 s avoids a
 // jump when the frame timer wraps, even in a paused world.
+uniform sampler2D vesperLattice;
 float vesperCloudNoise(vec2 p) {
     vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    vec4 cells = mod(floor(p).xxyy + vec4(0, 1, 0, 1), 64.0);
-    vec4 n = cells.xyxy + cells.zzww * 71.0;
-    n = fract(n * 0.1031);
-    n *= n + 33.33;
-    n = fract(n * (n + n));
+    // One texel stores all four periodic corners in the original mix order.
+    vec4 n = texelFetch(vesperLattice, ivec2(floor(p)) & ivec2(63), 0);
     return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y);
 }
 
@@ -73,4 +71,3 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
 }
 #endif
 #endif
-
