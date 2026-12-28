@@ -32,19 +32,21 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     vec3 start=gridPos(p)+n*.035;
     float edge=length(p);
     if(edge>=35.)return vec3(1.);
-    // Cover the entire falloff sphere even across grid boundaries.
     const float radius=7.9;
     vec3 size=vec3(cellSize);
-    ivec3 lo=max(ivec3(0),ivec3(floor((start-radius+.5)/size)));
-    ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+radius-.5)/size)));
-    // Only a non-wall with an exactly axial normal can discard the rear
-    // half-space. Solid walls still need those weights to attenuate light.
+    // Project the front hemisphere onto each axis. On the rear side
+    // the furthest possible lamp lies on the equator perpendicular to n.
+    // Use the other two components to avoid cancellation near axial faces.
+    // Walls also count blocked lamps, so they require the full sphere.
+    vec3 lower=vec3(radius), upper=vec3(radius);
     if(!solidWall){
-        ivec3 front=ivec3(floor(start/size));
-        if(abs(n.y)==1. && n.x==0. && n.z==0.){
-            if(n.y>0.)lo.y=front.y; else hi.y=front.y;
-        }
+        vec3 sq=n*n;
+        vec3 back=min(vec3(radius),radius*sqrt((sq.yzx+sq.zxy)/max(dot(n,n),1.e-12))+.001);
+        lower=mix(lower,back,greaterThan(n,vec3(0.)));
+        upper=mix(upper,back,lessThan(n,vec3(0.)));
     }
+    ivec3 lo=max(ivec3(0),ivec3(floor((start-lower+.5)/size)));
+    ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+upper-.5)/size)));
     float total=0., strongest=0.;
     vec3 sum=vec3(0.);
     uint range=((1u<<(hi.y+1))-1u)&~((1u<<lo.y)-1u);
@@ -93,4 +95,3 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     fire*=1.-smoothstep(27.,35.,edge);
     return mix(vec3(1.),sum/max(total,1e-7),.94*strongest*(1.-smoothstep(27.,35.,edge)));
 }
-

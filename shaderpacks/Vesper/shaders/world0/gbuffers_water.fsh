@@ -58,19 +58,27 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
     float lo=0.;
     for(int i=1;i<=18;i++){
         float hi=.09*float(i*i)+.12*float(i);
-        vec2 hit=vec2(0.);
-        float error=100.;
-        for(int j=0;j<5;j++){
-            float t=j==0?hi:(hi+lo)*.5;
+        // March once per coarse step. Enter the dependent bisection loop
+        // only after crossing the scene depth.
+        vec3 probe=start+hi*dir;
+        vec4 projected=gbufferProjection*vec4(probe,1.);
+        if(projected.w<=.01)return env;
+        vec2 hit=.5+.5*projected.xy/projected.w;
+        if(any(greaterThan(abs(hit-.5),vec2(.499))))return env;
+        vec4 samplePos=gbufferProjectionInverse*vec4(2.*hit-1.,textureLod(depthtex1,hit,0.).r*2.-1.,1.);
+        float error=samplePos.z/max(1e-6,samplePos.w)-probe.z;
+        if(!(error>0.)){lo=hi;continue;}
+        for(int j=0;j<4;j++){
+            float t=(hi+lo)*.5;
             vec3 p=start+t*dir;
             vec4 clip=gbufferProjection*vec4(p,1.);
-            if(clip.w<=.01) return env;
+            if(clip.w<=.01)return env;
             vec2 q=.5+.5*clip.xy/clip.w;
-            if(any(greaterThan(abs(q-.5),vec2(.499)))) return env;
+            if(any(greaterThan(abs(q-.5),vec2(.499))))return env;
             vec4 b=gbufferProjectionInverse*vec4(2.*q-1.,textureLod(depthtex1,q,0.).r*2.-1.,1.);
             float delta=b.z/max(1e-6,b.w)-p.z;
             if(delta>0.){hi=t;hit=q;error=delta;}
-            else {lo=t; if(j==0)break;}
+            else lo=t;
         }
         if(error<100.){
             float edge=max(abs(hit.x-.5),abs(hit.y-.5));
