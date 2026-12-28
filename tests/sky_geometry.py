@@ -23,7 +23,17 @@ void main() {
                  length(vesperMoon(-noon,0,18000)-noon) > 0.021 + vesperMoonRadius;
     bool cycle = length(vesperMoon(sun,72,0)-vesperMoon(sun,0,0)) < 0.00001 &&
                  length(vesperMoon(sun,71,23999)-vesperMoon(sun,0,0)) < 0.0001;
-    skyColor = vec4(rotation, solar, lunar, cycle);
+    vec3 v = normalize(vesperVenusVector(sun,int(gl_FragCoord.x),12000));
+    bool venus = dot(v,sun) > .689 && length(vesperVenusVector(sun,48,0)
+        -vesperVenusVector(sun,0,0)) < .00001;
+    vec3 north = vec3(0.,.6,-.8);
+    bool aurora = vesperActivity(9,1.) > .9 && vesperActivity(8,1.) == 0.
+        && length(vesperCurtain(north,9,18000,1.)) > .01
+        && length(vesperCurtain(-north,9,18000,1.)) == 0.;
+    bool fire = length(vesperTrail(north,.002,13,18009,24000,3u)) > .01
+        && length(vesperTrail(north,.002,13,18065,24000,3u)) == 0.;
+    bool shower = abs(length(vesperRadiant(int(gl_FragCoord.x)*160))-1.) < .00001;
+    skyColor = vec4(rotation && venus, solar && aurora, lunar && fire, cycle && shower);
 }
 """
 
@@ -35,6 +45,6 @@ with context(128, 1), linked(vertex, fragment) as program:
         0, 0, 128, 1, 0x1908, 0x1401, data)
     for i, value in enumerate(data.raw):
         if value != 255:
-            raise AssertionError((i // 4, ('sky rotation', 'solar', 'lunar', 'wrap')[i % 4]))
+            raise AssertionError((i // 4, ('rotation/Venus', 'solar/aurora', 'lunar/fireball', 'wrap/radiant')[i % 4]))
     gl('UseProgram', None, c_uint)(0)
-    print('Sky rotation, eclipse geometry and cycle continuity passed for 128 directions')
+    print('Sky geometry, Venus, aurora, fireball, radiant and cycles passed for 128 directions')
