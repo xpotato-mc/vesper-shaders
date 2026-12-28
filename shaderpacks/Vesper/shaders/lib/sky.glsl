@@ -57,6 +57,13 @@ vec3 vesperStars(vec3 direction, float pixel, float altitude, int ticks) {
 #ifdef VESPER_NEBULA
     color += vesperNebula(direction);
 #endif
+#ifdef VESPER_WATER_RAY
+    // Lift diffuse emission only where Fresnel would hide it. Keep the
+    // horizon unchanged and roll off bright cores without shifting hue.
+    float lift = smoothstep(.08, .52, altitude);
+    float peak = max(color.r, max(color.g, color.b));
+    color *= 1. + 5. * lift / (1. + 5. * peak);
+#endif
     for (int i = 0; i < VESPER_STAR_LAYERS; ++i) {
         float layer = float(i);
         float frequency = (26.0 + 9.0 * layer) * sqrt(.01 * float(VESPER_STAR_DENSITY));
