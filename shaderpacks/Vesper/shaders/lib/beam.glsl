@@ -11,7 +11,7 @@ vec3 sunlightAt(vec3 q,float bias){
     }
     return vec3(1.);
 }
-// A cleared depth is not a skylight. In a cave require a real receiver
+// In a cave require a real receiver
 // with sky exposure and reject isolated cracks in the shadow projection.
 float skyEvidence(float sky){
     return smoothstep(.065,.30,sky);
@@ -20,14 +20,17 @@ float supportedDepth(ivec2 pixel,float z){
     float d=texelFetch(shadowtex1,pixel,0).r;
     return float(d>=z && d<.999999);
 }
-vec3 solarFlux(vec3 q,float shade){
+vec3 solarFlux(vec3 q,float shade,float openAir){
     if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
     ivec2 size=textureSize(shadowtex1,0);
     ivec2 pixel=ivec2(q.xy*vec2(size));
     float d=texelFetch(shadowtex1,pixel,0).r;
-    if(d>=.999999 || d<q.z)return vec3(0.);
+    if(d<q.z)return vec3(0.);
+    if(d>=.999999 && openAir<=0.)return vec3(0.);
     vec4 caster=texelFetch(shadowcolor0,pixel,0);
-    float confidence=skyEvidence(caster.a);
+    // In open sky a missing or dark receiver behind the sample cannot
+    // cast a shadow. The nearer opaque blocker test above still applies.
+    float confidence=mix(d>=.999999 ? 0. : skyEvidence(caster.a),1.,openAir);
     if(confidence<=0.)return vec3(0.);
     if(shade>.1){
         if(any(lessThan(pixel,ivec2(1))) || any(greaterThanEqual(pixel,size-1)))return vec3(0.);

@@ -51,3 +51,6 @@ value.VESPER_DIAGNOSTIC.3=遮蔽による減衰（赤）
 option.VESPER_CAVE_STRENGTH=洞窟の光の筋の強さ
 option.VESPER_CAVE_STRENGTH.comment=暗い場所に差し込む直射日光の散乱を調整します。
 
+
+option.VESPER_CLOUD_CACHE=雲の計算結果を共有
+option.VESPER_CLOUD_CACHE.comment=雲の分布を読み込み時に計算します。ビデオメモリを約32 MiB使います。

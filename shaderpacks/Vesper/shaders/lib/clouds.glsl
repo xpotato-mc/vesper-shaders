@@ -11,12 +11,27 @@ float vesperCloudNoise(vec2 p) {
     return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y);
 }
 
+// Shared by the sky, reflections, terrain and light shafts. The duplicate
+// border closes the periodic lattice for Iris' clamp-to-edge sampler.
+#ifdef VESPER_CLOUD_CACHE
+#if defined(IRIS_FEATURE_CUSTOM_IMAGES) && defined(IRIS_FEATURE_COMPUTE_SHADERS)
+#define VESPER_USE_BODY_LUT
+#endif
+#endif
+#ifdef VESPER_USE_BODY_LUT
+uniform sampler2D vesperBodyLut;
+float vesperCloudBody(vec2 p) {
+    vec2 cell = fract(p / 64.0) * 4096.0;
+    return textureLod(vesperBodyLut, (cell + .5) / 4097.0, 0.).r;
+}
+#else
 float vesperCloudBody(vec2 p) {
     return 0.57 * vesperCloudNoise(p) +
            0.26 * vesperCloudNoise(vec2(2*p.x-p.y, p.x+2*p.y) + 11.3) +
            0.17 * vesperCloudNoise(5.0*p + 7.7);
 }
 
+#endif
 #endif
 #ifndef VESPER_CLOUD_PROJECTION
 #if VESPER_CLOUD_STEPS > 0
