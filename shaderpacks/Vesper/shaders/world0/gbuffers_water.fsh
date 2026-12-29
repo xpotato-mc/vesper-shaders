@@ -51,7 +51,22 @@ vec3 waterSky(vec3 ray,vec3 sun,vec3 surface){
     return fogColor;
 #endif
 }
-vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
+// Low-pass the reflected scene only. Keep sky emission, transmission
+// and the SSR validity marker out of the colour filter.
+vec3 waterScene(vec2 hit, vec3 center, float distanceToHit, float ripple){
+    float blur = clamp(.25+.54*smoothstep(3.,36.,distanceToHit)+.25*ripple,0.,1.);
+    vec2 size = vec2(textureSize(colortex4,0));
+    // A rotated footprint avoids resampling the same checkerboard parity.
+    vec2 u=vec2(1.,.5)/size, v=vec2(-.5,1.)/size;
+    vec4 a=textureLod(colortex4,hit+u,0.);
+    vec4 b=textureLod(colortex4,hit-u,0.);
+    vec4 c=textureLod(colortex4,hit+v,0.);
+    vec4 d=textureLod(colortex4,hit-v,0.);
+    vec3 mean=(a.rgb+b.rgb+c.rgb+d.rgb)*.25;
+    if(max(max(a.a,b.a),max(c.a,d.a))>=-.99 || any(isnan(mean)) || any(isinf(mean)))return center;
+    return mix(center,mean,.65*blur);
+}
+vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence){
     confidence=0.;
 #ifdef VESPER_WATER_SSR
     if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return env;
@@ -75,6 +90,12 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
             if(clip.w<=.01)return env;
             vec2 q=.5+.5*clip.xy/clip.w;
             if(any(greaterThan(abs(q-.5),vec2(.499))))return env;
+            // q and hit are the midpoint and upper end of this bracket.
+            // Their separation bounds the remaining projected correction.
+            if(j==3 && hi-lo<.06 && error<.06){
+                vec2 gap=abs(q-hit)*vec2(textureSize(depthtex1,0));
+                if(max(gap.x,gap.y)<.25)break;
+            }
             vec4 b=gbufferProjectionInverse*vec4(2.*q-1.,textureLod(depthtex1,q,0.).r*2.-1.,1.);
             float delta=b.z/max(1e-6,b.w)-p.z;
             if(delta>0.){hi=t;hit=q;error=delta;}
@@ -87,7 +108,7 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
             vec4 reflected=textureLod(colortex4,hit,0.);
             if(!(reflected.a<-.99) || any(isnan(reflected.rgb)) || any(isinf(reflected.rgb))) return env;
             confidence=weight;
-            return reflected.rgb;
+            return waterScene(hit,reflected.rgb,length(start)+hi,ripple);
         }
     }
 #endif
@@ -95,7 +116,7 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,out float confidence){
 }
 vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
     float w;
-    vec3 hit=waterHit(start,dir,env,w);
+    vec3 hit=waterHit(start,dir,env,0.,w);
     return mix(env,hit,w);
 }
 void main() {
@@ -147,7 +168,7 @@ void main() {
         if(reflection>.001 && isEyeInWater==0){
             vec3 p=(gbufferModelView*vec4(relativePos+n*.035,1.)).xyz;
             float confidence;
-            vec3 scene=waterHit(p,mat3(gbufferModelView)*ray,vec3(0.),confidence);
+            vec3 scene=waterHit(p,mat3(gbufferModelView)*ray,vec3(0.),clamp(length(normal-n)*24.,0.,1.),confidence);
             if(confidence<1.){
 #ifdef VESPER_SKY
                 sky=waterSky(ray,sun,world);

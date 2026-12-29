@@ -48,8 +48,6 @@ vec3 vesperVenus(vec3 ray, vec3 sun, float pixel, int day, int ticks) {
         (mix(disc,point,smoothstep(.00006,.00025,pixel*length(v)))+.052*exp2(-.1*r*r));
 }
 
-// An inclined sheet above the northern horizon. Use a continuous height profile
-// with a bright base. Use integer cycles per day at the wrap.
 float vesperActivity(int day, float biomeTemp) {
 #if VESPER_AURORA == 2
     return 1.;
@@ -62,26 +60,34 @@ float vesperActivity(int day, float biomeTemp) {
 #endif
 }
 
+// Upright curtains: folds vary the distance to the luminous bottom edge.
+// The horizontal bearing, not the intersection with a horizontal plane,
+// controls the rays so each pleat stays aligned from the base to its tip.
+vec3 vesperSheet(vec2 bearing, float slope, float t, float layer,
+                 float base, vec3 low, vec3 high) {
+    float x = dot(bearing,vec2(1.35,.29)) + .19*layer;
+    float fold = sin(4.*x + t + 1.8*layer + .62*sin(8.*x-t));
+    float wave = sin(12.*x + 1.6*fold - 2.*t + layer);
+    float depth = .5+.5*cos(6.*x + .74*wave + t);
+    float foot = base*(1.+.20*fold+.075*wave);
+    float h = (slope-foot)/(base*(.53+.46*depth));
+    float u = x+.053*fold+.018*wave+.009*sin(19.*x+2.*t);
+    float strands = .5+.27*sin(69.*u+3.*t)+.23*sin(137.*u-4.*t);
+    float rim = exp2(-h*h*140.);
+    float body = exp2(-h*h*(h<0. ? 78. : 2.6));
+    float veil = exp2(-h*h*(h<0. ? 14. : 1.05));
+    float glow = .22*rim + .16*veil + .64*body*(.58+.72*strands);
+    vec3 tint = mix(low,high,smoothstep(.02,.95,h));
+    return tint*glow*(.46+.47*depth+.07*wave);
+}
+
 vec3 vesperCurtain(vec3 ray, int day, int ticks, float biomeTemp) {
     float power = vesperActivity(day,biomeTemp);
     if (power<=0. || ray.z>=-.04 || ray.y<=.04) return vec3(0);
-    float t = float(ticks)*(2.*vesperPi/24000.);
-    vec2 uv = ray.xz/max(.08,ray.y);
-    float x = uv.x+.19*sin(2.3*uv.x+11.*t)+.08*sin(3.*uv.y-7.*t);
-    float fold = sin(1.7*x+7.*t+.58*sin(2.4*x-4.*t));
-    float wave = sin(4.*x-9.*t+1.35*fold);
-    float depth = .5+.5*cos(3.1*x+5.*t+.65*wave);
-    float h = (uv.y+1.55+.39*fold+.12*wave)/(.52+.42*depth);
-    float body = exp2(-h*h*(h<0. ? 28. : 2.4));
-    float halo = exp2(-h*h*(h<0. ? 5. : 1.35));
-    float edgeGlow = exp2(-h*h*76.);
-    float glow = (.55*body+.23*halo+.16*edgeGlow)*(.53+.39*depth+.08*sin(11.*x+wave+13.*t));
-    vec3 tint = mix(vec3(.06,.75,.46),vec3(.43,.12,.49),smoothstep(.03,.92,h+.11*wave));
-    float u = x+.063*wave+.042*sin(8.*x+5.*t);
-    float shafts = .5+.28*sin(22.*u+9.*t)+.22*sin(37.*u-13.*t);
-    float back = h-.35-.17*wave;
-    glow += .12*exp2(-back*back*(back<0. ? 56. : 6.))*(.5-.5*fold);
-    vec3 light = tint*glow*(.88+.24*shafts);
+    float t = float(ticks-18000)*(12.*vesperPi/24000.);
+    float r = length(ray.xz);
+    vec3 light = vesperSheet(ray.xz/r,ray.y/r,t,0.,.59,
+                             vec3(.06,.75,.46),vec3(.43,.12,.49));
     return light*power*.91*smoothstep(.04,.52,-ray.z)*smoothstep(.12,.37,ray.y);
 }
 

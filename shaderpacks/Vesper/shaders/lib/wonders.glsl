@@ -86,37 +86,18 @@ vec3 vesperStorm(vec3 ray, float pixel, int ticks) {
     return power*result;
 }
 
-// Project broad, folded sheets without an azimuth seam. The lower edge
-// stays luminous while the upper part spreads into a translucent veil.
+// Successively nearer curtains rise to the zenith. Fade the angular
+// structure into a diffuse crown where the bearing becomes undefined.
 vec3 vesperGreatAurora(vec3 ray, int ticks) {
     if (ray.y <= .02) return vec3(0.);
     float t = float(ticks-18000)*(12.*vesperPi/24000.);
-    vec2 p = ray.xz/(.42+ray.y);
-    vec3 light = vec3(0.);
-    for(int i=0;i<3;++i) {
-        float j = float(i);
-        float x = p.x+.075*sin(3.6*p.y+t+j)+.018*sin(9.*p.y-t+j);
-        float fold = sin(5.2*x+1.7*j+t+.72*sin(3.*x-t));
-        float wave = sin(11.*x-2.*t+2.*fold+j);
-        float z = p.y+.38-.39*j+.175*fold+.043*wave;
-        float drift = 6.*x + 3.*j + t;
-        float depth = .5+.5*cos(drift+.7*wave);
-        float h = z/(.21+.19*depth+.045*fold);
-        float core = exp2(-h*h*(h<0. ? 2.35 : 54.));
-        float veil = exp2(-h*h*(h<0. ? 1.15 : 8.));
-        float lip = exp2(-h*h*82.);
-        float detail = .5+.5*sin(22.*x+2.*wave+3.*p.y+2.*t);
-        vec3 low = i==0 ? vec3(.10,.95,.66) : (i==1 ? vec3(.26,.39,1.) : vec3(.96,.24,.56));
-        vec3 high = i==0 ? vec3(.12,.43,.78) : (i==1 ? vec3(.63,.14,.80) : vec3(.72,.10,.28));
-        vec3 tint = mix(low,high,smoothstep(-.08,1.08,-h+.12*wave));
-        // Keep adjacent folds connected, even in the gaps between rays.
-        float u = x+.032*wave+.011*sin(17.*x+t+j);
-        float shafts = vesperMist(vec2(33.*u+1.7*t,3.*p.y+12.*j+t));
-        float back = h+.43+.22*wave;
-        float overlap = exp2(-back*back*(back<0. ? 5. : 72.))*(.5-.5*fold);
-        float glow = (.46*core+.22*veil+.21*lip+.20*overlap)*(.31+.41*depth+.13*detail);
-        glow *= .85+.32*shafts;
-        light += tint*glow*(.78+.22*cos(3.*x+2.*j-t));
-    }
-    return light*smoothstep(.02,.36,ray.y);
+    float r = max(.001,length(ray.xz));
+    vec2 b = ray.xz/r;
+    float slope = ray.y/r;
+    vec3 light = vesperSheet(b,slope,t,0.,.72,vec3(.08,.90,.56),vec3(.10,.52,.85));
+    light += .82*vesperSheet(b,slope,t,1.,1.16,vec3(.10,.66,.92),vec3(.62,.16,.84));
+    light += .62*vesperSheet(b,slope,t,2.,1.93,vec3(.50,.22,.84),vec3(.86,.13,.43));
+    vec3 crown=vec3(.095,.047,.16)*(.85+.15*cos(t));
+    return (light*smoothstep(.10,.34,r)+crown*(1.-smoothstep(.12,.49,r)))
+           *smoothstep(.02,.36,ray.y);
 }
