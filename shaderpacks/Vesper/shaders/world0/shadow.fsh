@@ -10,6 +10,10 @@ void main(){
         color=vec4(glassRGB[caster-10100],casterSky);
         return;
     }
-    if(caster!=10000 && texture(gtexture,uv).a<.15)discard;
+    // Only skip the atlas read on known full opaque terrain and water.
+    // Foliage, cutouts and unknown materials keep their alpha test.
+    if(caster!=10000 && caster!=10006 && caster!=10009){
+        if(texture(gtexture,uv).a<.15)discard;
+    }
     color=vec4(0.,caster==10000 ? 1. : 0.,0.,casterSky);
 }

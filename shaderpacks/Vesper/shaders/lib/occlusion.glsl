@@ -36,6 +36,11 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire){
     float coverage=(1.-smoothstep(68.,84.,horizontal))*(1.-smoothstep(27.,35.,abs(p.y)));
     const float radius=7.9;
     vec3 size=vec3(cellSize);
+    // 7.9 < 8, so a contributing lamp can be at most one column away.
+    // Include two vertical cells on either side of this four-block cell.
+    ivec3 home=ivec3(floor(start/size));
+    uint nearby=imageLoad(vesperGrid,vicinity(home.xz)).r;
+    if((nearby & (31u<<max(0,home.y-2)))==0u)return vec3(1.);
     // Project the front hemisphere onto each axis. On the rear side
     // the furthest possible lamp lies on the equator perpendicular to n.
     // Use the other two components to avoid cancellation near axial faces.

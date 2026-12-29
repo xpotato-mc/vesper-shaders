@@ -18,13 +18,24 @@ in vec4 at_midBlock;
 #include "/lib/grid.glsl"
 
 void recordBlock(vec3 p,int id){
+    // Test material before computing a block coordinate for every leaf.
+    if((id<10005 || id>10009) && !stained(id))return;
     ivec3 v=ivec3(floor(gridPos(p+at_midBlock.xyz/64.)));
     if(!insideGrid(v))return;
     if(stained(id)) imageAtomicOr(vesperGrid,blockTexel(v),uint(id-10098)<<blockShift(v));
     if(id==10006 || id==10009) imageAtomicOr(vesperGrid,blockTexel(v),1u<<blockShift(v));
     if(id==10005 || id==10007 || id==10008){
         ivec3 index=v/cellSize;
-        imageAtomicOr(vesperGrid,columnMask(index.xz),1u<<index.y);
+        uint bit=1u<<index.y;
+        uint prior=imageAtomicOr(vesperGrid,columnMask(index.xz),bit);
+        // Only the first vertex in each occupied cell publishes its halo.
+        if((prior&bit)==0u){
+            for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++){
+                ivec2 c=index.xz+ivec2(x,z);
+                if(all(greaterThanEqual(c,ivec2(0))) && all(lessThan(c,gridExtent.xz/cellSize.xz)))
+                    imageAtomicOr(vesperGrid,vicinity(c),bit);
+            }
+        }
         uint code=packLamp(v);
         if(id!=10005){
             imageAtomicMax(vesperGrid,lampBase+index+ivec3(48,0,0),code|(id==10008?soulFlag:0u));

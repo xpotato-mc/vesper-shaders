@@ -7,6 +7,9 @@ layout(r32ui) readonly restrict uniform uimage3D vesperGrid;
 #else
 layout(r32ui) coherent uniform uimage3D vesperGrid;
 #endif
+// x=72..95 is outside all three lamp slots. Layer 96 holds exact
+// column bits, 97 the union of the nine surrounding columns.
+ivec3 vicinity(ivec2 c){return ivec3(72+c.x,97,c.y);}
 // Four independent bytes per R32UI texel. Atomic OR is idempotent for
 // repeated vertices of a block and preserves the three neighboring cells.
 const ivec3 gridExtent=ivec3(192,96,192);

@@ -79,6 +79,9 @@ void main(){
         vec2 at=uv*vec2(size)-.5;
         ivec2 base=ivec2(floor(at));
         vec2 f=fract(at);
+        // Widen only the sky reconstruction. Keep depth and sky rejection
+        // unchanged so that sky light cannot bleed across foliage.
+        if(key<0.)f+=1.25*f*(1.-f)*(.5-f);
         vec3 light=vec3(0.);
         float total=0.;
         for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){
