@@ -16,6 +16,7 @@ try {
  jar xf $neo META-INF/jarjar/mixinextras-neoforge-0.5.5.jar
  jar xf $loader META-INF/jars/mixinextras-fabric-0.5.5.jar
 } finally {Pop-Location}
+$jars = @()
 foreach($platform in 'neoforge','fabric'){
  $out="build/$platform-$([guid]::NewGuid().ToString('N'))"
  New-Item -ItemType Directory -Force "$out/META-INF"|Out-Null
@@ -90,6 +91,9 @@ config="vesper_pacing.mixins.json"
  '{"required":false,"package":"dev.vesper.pacing.mixin","compatibilityLevel":"JAVA_21","client":["PacingMixin"]}'|Set-Content "$out/vesper_pacing.mixins.json" -Encoding utf8NoBOM
  javac -encoding UTF-8 -proc:none --release 21 -cp ($cp -join [IO.Path]::PathSeparator) -d $out @sources
  if($LASTEXITCODE){throw "compile failed: $platform"}
- jar --create --date=2026-12-28T00:00:00Z --file "dist/Vesper-Pacing-$Version-$platform-1.21.1.jar" -C $out .
+ jar --create --date=2026-12-28T00:00:00Z --file "dist/vesper-pacing-$platform-1.21.1-$Version.jar" -C $out .
  if($LASTEXITCODE){throw "jar failed"}
+ $jars += "dist/vesper-pacing-$platform-1.21.1-$Version.jar"
 }
+python ../tools/check_jar.py --tag "pacing-v$Version" @jars
+if($LASTEXITCODE){throw "Pacing JAR validation failed"}

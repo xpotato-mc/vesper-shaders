@@ -32,3 +32,7 @@ JDK 21 と PowerShell 7 を使います。NeoForge 21.1.268 と Fabric Loader 0.
 ```
 
 設定の保存・読込、既存のプロパティの保持、入力範囲は SettingsTest.java で検証します。
+
+## 配布用JARの検査
+
+[命名規則と公開前の検査手順](../JAR-NAMING.md)を参照してください。
