@@ -13,7 +13,7 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 | ダウンロード | 主な効果 | 導入先 |
 |---|---|---|
 | [Vesper Shaders 0.3.4](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.4/Vesper-Shaders-v0.3.4-mc1.21.1.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
-| [Vesper Particles 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
+| [Vesper Particles 0.3.4](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.4/Vesper-Particles-v0.3.4-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
 | [Vesper Pacing 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0) | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
 必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
@@ -31,7 +31,7 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えます。
 
 1. 「設定」→「リソースパック」からパックフォルダーを開きます。
-2. `Vesper-Particles-v0.1.0-mc1.21.1.zip` を入れ、一覧で有効にして「完了」を押します。
+2. `Vesper-Particles-v0.3.4-mc1.21.1.zip` を入れ、一覧で有効にして「完了」を押します。
 
 雨が地面で跳ねる様子や、鍾乳石から落ちるしずくを見てみてください。水中では泡や浮遊物の一部を透明にして、視界を遮る粒を減らしています。粒子の生成数や動きは変わりません。
 
@@ -144,6 +144,10 @@ NeoForge では「Mods」、Fabric では [Mod Menu](https://modrinth.com/mod/mo
 画面外の建物は水面に映らないことがあります。設置光源の遮蔽は試験機能で、光源が密集した建物や部分ブロックでは光が漏れる場合があります。ワールドの光量やモブの出現条件は変わりません。
 
 ## 開発と検証
+
+[ZIPの命名規則と検査手順](PACK-NAMING.md) · [PacingのJAR規約](JAR-NAMING.md)
+
+次回配布からZIP名は `vesper-shaders-{Minecraft版}-{配布版}.zip` と `vesper-particles-{Minecraft版}-{配布版}.zip` になります。上記の公開済みファイルは旧名のまま使えます。
 
 JDK 21 で `./gradlew clean check lightProbe vesper vesperParticles` を実行します。Windows では `gradlew.bat` を使います。配布用 ZIP と診断用の [LightProbe](shaderpacks/LightProbe/README.md) が `build/distributions` に生成されます。
 

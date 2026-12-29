@@ -19,7 +19,7 @@ check.dependsOn ':lighting:check'
     def bundle = tasks.register(kind == 'Shaders' ? 'vesper' : 'vesperParticles', Zip) {
         from sourceDir
         from 'LICENSE'
-        archiveFileName = "Vesper-${kind}-v${project.vesperVersion}-mc${project.minecraftVersion}.zip"
+        archiveFileName = "vesper-${kind.toLowerCase(Locale.ROOT)}-${project.minecraftVersion}-${project.vesperVersion}.zip"
         destinationDirectory = layout.buildDirectory.dir('distributions')
         preserveFileTimestamps = false
         reproducibleFileOrder = true

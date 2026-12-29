@@ -24,6 +24,7 @@ jobs:
           diff -r build/sprites/assets resourcepacks/Vesper-Particles/assets
       - run: ./gradlew --no-daemon clean check lightProbe vesper vesperParticles
       - run: |
+          python3 tests/distributions.py
           unzip -t build/distributions/LightProbe.zip
           for file in gbuffers_terrain_solid.{vsh,fsh} shaders.properties lang/{en_us,ja_jp}.lang; do
             unzip -Z1 build/distributions/LightProbe.zip | grep -Fx "shaders/$file"
@@ -45,16 +46,15 @@ jobs:
           python3 tests/surface.py
           python3 tests/lamp_grid.py
           python3 tests/leaf_reflection.py
-          python3 tests/distributions.py
-          unzip -t build/distributions/Vesper-Particles-*.zip
-          unzip -t build/distributions/Vesper-Shaders-*.zip
+          unzip -t build/distributions/vesper-particles-*.zip
+          unzip -t build/distributions/vesper-shaders-*.zip
           for file in world0/{gbuffers_skybasic,gbuffers_water,gbuffers_weather,gbuffers_terrain,gbuffers_entities,deferred,composite,composite1,shadow}.{vsh,fsh} lib/{sky,clouds,shade,wind,water,grid,occlusion}.glsl block.properties shaders.properties lang/{en_us,ja_jp}.lang; do
-            unzip -Z1 build/distributions/Vesper-Shaders-*.zip | grep -Fx "shaders/$file"
+            unzip -Z1 build/distributions/vesper-shaders-*.zip | grep -Fx "shaders/$file"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: Vesper-sky
           path: |
-            build/distributions/Vesper-*.zip
+            build/distributions/vesper-*.zip
             build/views/*.png
           if-no-files-found: error

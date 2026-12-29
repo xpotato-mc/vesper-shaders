@@ -3,22 +3,44 @@ from pathlib import Path
 from zipfile import ZipFile
 import json
 props = dict(line.split('=', 1) for line in Path('gradle.properties').read_text().splitlines() if '=' in line)
-suffix = f"v{props['vesperVersion']}-mc{props['minecraftVersion']}.zip"
-for kind, source in [('Shaders','shaderpacks/Vesper'), ('Particles','resourcepacks/Vesper-Particles')]:
-    root = Path(source)
-    files = {p.relative_to(root).as_posix():p for p in root.rglob('*') if p.is_file()}
-    files['LICENSE'] = Path('LICENSE')
-    with ZipFile('build/distributions/Vesper-' + kind + '-' + suffix) as z:
-        assert sorted(files) == sorted(n for n in z.namelist() if not n.endswith('/'))
-        for n, path in files.items():
-            assert z.read(n) == path.read_bytes(), n
-            if '/particles/' in n and n.endswith('.json'):
-                for sprite in json.loads(z.read(n))['textures']:
-                    namespace, name = sprite.split(':')
-                    assert f'assets/{namespace}/textures/particle/{name}.png' in files
-        if kind == 'Particles':
-            assert json.loads(z.read('pack.mcmeta'))['pack']['pack_format'] == 34
-    print(kind, suffix, len(files))
+import sys
+from tempfile import TemporaryDirectory
+from shutil import copyfile
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from check_packs import verify
+
+tag = 'v' + props['vesperVersion']
+suffix = f"{props['minecraftVersion']}-{props['vesperVersion']}.zip"
+dist = Path('build/distributions')
+packs = [p for p in dist.iterdir() if p.suffix.lower() == '.zip' and p.name != 'LightProbe.zip']
+verify(packs, tag, both=True)
+
+
+def reject(paths, candidate=tag, both=False):
+    try:
+        verify(paths, candidate, both=both)
+    except ValueError:
+        return
+    raise AssertionError(f"Unexpectedly accepted {paths} for {candidate}")
+
+
+shaders = dist / ('vesper-shaders-' + suffix)
+particles = dist / ('vesper-particles-' + suffix)
+verify([shaders], tag)
+reject([shaders], both=True)
+reject([particles], 'v0.0.0-invalid')
+reject([particles, particles])
+with TemporaryDirectory() as tmp:
+    wrong = Path(tmp) / 'Vesper-Particles-v0.3.4-mc1.21.1.zip'
+    reject([copyfile(particles, wrong)])
+    reject([copyfile(shaders, Path(tmp) / particles.name)])
+
+with ZipFile(particles) as z:
+    for n in z.namelist():
+        if '/particles/' in n and n.endswith('.json'):
+            for sprite in json.loads(z.read(n))['textures']:
+                namespace, name = sprite.split(':')
+                assert f'assets/{namespace}/textures/particle/{name}.png' in z.namelist()
 
 # Iris 1.8.12 parses clear colors before GLSL compilation and indexes all four
 # tokens even when a GLSL scalar splat was used. Check the shipped sources.
