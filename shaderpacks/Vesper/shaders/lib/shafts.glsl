@@ -58,8 +58,8 @@ void main(){
 #if VESPER_SHAFT_STEPS > 0
     vec3 sun=normalize(mat3(gbufferModelViewInverse)*sunPosition);
     if (isEyeInWater!=0 || sun.y<=.025 || rainStrength>=1. || immersion>=1.) return;
-    // Leave caves and transitions at native resolution.
-    bool useField=VESPER_SHAFT_STEPS>=10 && eyeBrightnessSmooth.y>=200 && immersion==0.;
+    // Use the same receiver checks in shade. Keep immersion transitions at native resolution.
+    bool useField=VESPER_SHAFT_STEPS>=10 && immersion<=.001;
 #ifdef VESPER_SHAFT_PREFILTER
     if(!useField)return;
 #endif
@@ -85,7 +85,11 @@ void main(){
             ivec2 q=clamp(base+ivec2(x,y),ivec2(0),size-1);
             vec4 tap=texelFetch(colortex5,q,0);
             vec2 w=mix(1.-f,f,vec2(x,y));
-            float weight=w.x*w.y*(1.-smoothstep(.06,.16,abs(tap.a-key)));
+            // For steep slopes allow a nearer ray, never extend a ray behind a wall.
+            float gap=key-tap.a;
+            float tolerance=clamp(.018*distanceToEnd,.16,1.25);
+            float weight=w.x*w.y*(1.-smoothstep(.06,gap>0. ? tolerance : .16,abs(gap)));
+            if(tap.a*key<=0.)weight=0.;
             total+=weight;
             light+=weight*tap.rgb;
         }
