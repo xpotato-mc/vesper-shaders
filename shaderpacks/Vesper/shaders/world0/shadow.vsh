@@ -45,11 +45,15 @@ void recordBlock(vec3 p,int id){
             imageAtomicMax(vesperGrid,lampBase+index+ivec3(48,0,0),code|(id==10008?soulFlag:0u));
             return;
         }
-        ivec3 slot=lampBase+index;
-        if(id==10012)slot+=soulOffset;
-        imageAtomicMax(vesperGrid,slot,code);
-        // Store both extrema without races between duplicated mesh vertices.
-        imageAtomicMax(vesperGrid,slot+ivec3(24,0,0),code^lampMask);
+        ivec3 local=v-index*cellSize;
+        uint sliceBit=1u<<local.z;
+        ivec3 summary=lampBase+index;
+        if(id==10012){
+            summary+=soulOffset;
+            imageAtomicOr(vesperGrid,blockTexel(v),coldVoxel<<blockShift(v));
+        }
+        imageAtomicOr(vesperGrid,summary,sliceBit);
+        imageAtomicOr(vesperGrid,lampSlice(index,local.z),1u<<(local.y*8+local.x));
     }
 }
 #endif

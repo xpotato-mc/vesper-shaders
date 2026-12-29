@@ -48,6 +48,41 @@ void main(){
         mc_Entity.x=float(i==4?10005:10010+i);
         checks[10+i]=vec4(sway(vec3(0.)),1.);
     }
+    // Four wall torches, both within a cell and across snapped boundaries.
+    const vec3 dirs[4]=vec3[4](vec3(1,0,0),vec3(0,0,1),vec3(-1,0,0),vec3(0,0,-1));
+    for(int j=0;j<4;j++){
+        vec3 post=vec3(-43.5+24.*float(j)+float(j%2)*4.,2.5,-35.5);
+        recordBlock(post,10006);
+        for(int k=0;k<4;k++)recordBlock(post+dirs[k],j<2?10005:10012);
+        memoryBarrierImage();
+        for(int k=0;k<4;k++){
+            vec3 f,c,n=dirs[k];
+            float wall=lampFilter(post+n*.5,n,true,false,f,c).r;
+            float tint=c.r;
+            float ground=lampFilter(post+n*3.+vec3(0,-1.5,0),vec3(0,1,0),false,true,f,c).r;
+            checks[15+j*4+k]=vec4(wall,ground,tint,c.r);
+        }
+    }
+    // Rotate a quadrant of ground receivers around the four-torch post.
+    for(int i=0;i<256;i++){
+        vec2 xy=(vec2(i%16,i/16)+.5)*.375;
+        vec4 rotated;
+        for(int k=0;k<4;k++){
+            vec3 f,c;
+            vec3 p=vec3(-43.5,2.5,-35.5)+vec3(xy.x,-2.5,xy.y);
+            rotated[k]=lampFilter(p,vec3(0,1,0),false,true,f,c).r;
+            xy=vec2(-xy.y,xy.x);
+        }
+        checks[31+i]=rotated;
+    }
+    // Same slice, different colours, including the high bit (x=7,y=3).
+    vec3 mixed=vec3(38.5,3.5,35.5);
+    recordBlock(mixed,10005);
+    recordBlock(mixed+vec3(1,0,0),10012);
+    memoryBarrierImage();
+    vec3 heat,bluePart;
+    vec3 mixedPass=lampFilter(mixed+vec3(.5,0,-2),vec3(0,0,1),true,false,heat,bluePart);
+    checks[287]=vec4(mixedPass,bluePart.r);
     vec3 origin=vec3(.5,.5,32.5);
     ivec3 cell=ivec3(gridPos(origin))/cellSize;
     recordBlock(origin,10010);
@@ -97,7 +132,7 @@ with context(1, 1):
     gl.glTexImage3D(0x806F, 0, 0x8236, 96, 120, 96, 0, 0x8D94, 0x1405, cells)
     gl.glBindImageTexture(0, tex, 0, 1, 0, 0x88BA, 0x8236)
 
-    out = (c.c_float * 60)()
+    out = (c.c_float * (124+1024+4))()
     buffer = c.c_uint()
     gl.glGenBuffers(1, c.byref(buffer))
     gl.glBindBufferBase(0x90D2, 0, buffer)
@@ -124,3 +159,18 @@ assert .4 < out[28] < .6, list(out)
 assert out[32] > out[33] > out[34] > 0, list(out)
 print("Soul lamps: clear, blocked, mixed and filtered passed")
 print("Lamp grid: empty, clear, opaque, stained glass and buried fire passed")
+
+
+for j in range(4):
+    rows=[out[i:i+4] for i in range(60+j*16,76+j*16,4)]
+
+    for wall,ground,tint,cold in rows:
+        assert wall>.4 and ground>.4
+        assert abs(tint-(wall if j>=2 else 0))<1e-5
+        assert abs(cold-(ground if j>=2 else 0))<1e-5
+        assert abs(wall-out[60])<1e-5 and abs(ground-out[61])<1e-5
+
+area=[out[i:i+4] for i in range(124,1148,4)]
+print('ground',min(min(row) for row in area),max(max(row)-min(row) for row in area))
+assert all(min(row)>.9999 and max(row)-min(row)<.0001 for row in area)
+assert min(out[-4:-1])>.999 and abs(out[-1]-.5)<.0001

@@ -1,3 +1,9 @@
+// GLSL 330: the isolated low bit is an exact power of two, even at bit 31.
+int popLampBit(inout uint bits){
+    uint low=bits & (0u-bits);
+    bits &= bits-1u;
+    return int(floatBitsToUint(float(low))>>23)-127;
+}
 // Stop at the light cell. Starting just outside the receiver avoids self-shadowing.
 vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     vec3 ray=vec3(target)+.5-start;
@@ -12,7 +18,7 @@ vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     for(int i=0;i<16;i++){
         if(all(equal(cell,target)))return pass;
 
-        uint id=(imageLoad(vesperGrid,blockTexel(cell)).r>>blockShift(cell))&255u;
+        uint id=(imageLoad(vesperGrid,blockTexel(cell)).r>>blockShift(cell))&31u;
         if(id==1u)return vec3(0.);
         float nearest=min(next.x,min(next.y,next.z));
         // Soften partial intersections at the edges of coloured panes.
@@ -55,7 +61,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire,out vec3 
     }
     ivec3 lo=max(ivec3(0),ivec3(floor((start-lower+.5)/size)));
     ivec3 hi=min(gridExtent/cellSize-1,ivec3(floor((start+upper-.5)/size)));
-    float total=0., strongest=0.;
+    float total=0., strongest=0., peak=0., clearPeak=0.;
     vec3 sum=vec3(0.);
     uint range=((1u<<(hi.y+1))-1u)&~((1u<<lo.y)-1u);
     for(int z=lo.z;z<=hi.z;z++)for(int x=lo.x;x<=hi.x;x++){
@@ -68,47 +74,70 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire,out vec3 
         vec3 gap=local-clamp(local,vec3(.5),size-.5);
         if(dot(gap,gap)>=radius*radius)continue;
         ivec3 cell=lampBase+index;
-        uint first=imageLoad(vesperGrid,cell).r;
-
-        uint last=imageLoad(vesperGrid,cell+ivec3(24,0,0)).r^lampMask;
-        uint flame=imageLoad(vesperGrid,cell+ivec3(48,0,0)).r;
-        // The two atomic extrema coincide when the cell has just one lamp.
+        uint warm=imageLoad(vesperGrid,cell).r;
         uint blue=imageLoad(vesperGrid,cell+soulOffset).r;
-        uint blueLast=blue==0u?0u:(imageLoad(vesperGrid,cell+soulOffset+ivec3(24,0,0)).r^lampMask);
-        int count=blue!=0u?(blue==blueLast?4:5):(flame!=0u?3:(last==first?1:2));
-        for(int slot=0;slot<count;slot++){
-            uint code=slot==0 ? first : (slot==1 ? last : (slot==2 ? flame : (slot==3 ? blue : blueLast)));
-            if((code&lampFlag)==0u)continue;
-            if(slot==1 && (code==first || (code>>23)!=1u))continue;
-            ivec3 lamp=unpackLamp(code);
+        uint slices=warm|blue;
+        uint flame=imageLoad(vesperGrid,cell+ivec3(48,0,0)).r;
+        uint lamps=0u;
+        int slice=0;
+        while((flame|slices|lamps)!=0u){
+            bool isFire=flame!=0u;
+            bool isCold;
+            ivec3 lamp;
+            if(isFire){
+                lamp=unpackLamp(flame);
+                isCold=(flame&soulFlag)!=0u;
+                flame=0u;
+            }else{
+                if(lamps==0u){
+                    slice=popLampBit(slices);
+                    lamps=imageLoad(vesperGrid,lampSlice(index,slice)).r;
+                    if(lamps==0u)continue;
+                }
+                int bit=popLampBit(lamps);
+                lamp=index*cellSize+ivec3(bit&7,bit>>3,slice);
+                isCold=(blue&(1u<<slice))!=0u;
+                if(isCold && (warm&(1u<<slice))!=0u)
+                    isCold=((imageLoad(vesperGrid,blockTexel(lamp)).r>>blockShift(lamp))&coldVoxel)!=0u;
+            }
             vec3 d=vec3(lamp)+.5-start;
             float dist=length(d);
             // A buried fire cannot illuminate the top of its surrounding rim.
             // Keep ordinary lamp weighting on upward-facing terrain.
-            bool rejectBack = solidWall || (ground && slot==2);
+            bool rejectBack = solidWall || (ground && isFire);
             float facing=dot(n,d);
             float weight=(1.-smoothstep(3.8,radius,dist))*(rejectBack ? 1. : smoothstep(0.,.35,facing));
             if(weight<=0.)continue;
             strongest=max(strongest,weight);
             weight/=1.+dist*dist;
             total+=weight;
+            if(n.y>.99)peak=max(peak,weight);
             if(facing>0.){
                 vec3 pass=transmission(start,lamp,dist);
+                if(n.y>.99 && all(equal(pass,vec3(1.))))clearPeak=max(clearPeak,weight);
                 // Preserve the glass tint curve only for transmitted light.
                 // An opaque hit must contribute exactly zero.
                 if(any(greaterThan(pass,vec3(0.)))){
                     vec3 contribution=weight*mix(vec3(1.),pass,.94);
                     sum+=contribution;
-                    if(slot>=3 || (slot==2 && (code&soulFlag)!=0u))cold+=contribution;
+                    if(isCold)cold+=contribution;
                 }
-                if(slot==2){
-                    vec3 hue=(code&soulFlag)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
+                if(isFire){
+                    vec3 hue=isCold ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
                     float wrap=.52+.48*clamp(facing/max(.01,dist),0.,1.);
                     fire=max(fire,pass*hue*(wrap*(1.-smoothstep(2.,7.,dist))/(1.+.11*dist*dist)));
                 }
             }
         }
     }
+    }
+    // Ground block light already follows the strongest source. A distant
+    // occluded torch must not cut a hard stripe into a nearer clear one.
+    // Scale RGB and the soul fraction together; never lift a fully blocked ray.
+    if(clearPeak>0.){
+        float gain=max(1.,(clearPeak/peak)*total/max(sum.r,max(sum.g,sum.b)));
+        sum*=gain;
+        cold*=gain;
     }
     cold*=strongest*coverage/max(total,1e-7);
     fire*=coverage;
