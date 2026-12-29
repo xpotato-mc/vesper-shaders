@@ -8,6 +8,10 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 [開発ロードマップと天体の観測手順](ROADMAP.md)
 
+## 開発版のホタルの反射
+
+[0.3.6-dev.2](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.6-dev.2) と [Principia Ambience 0.2.1-dev.6](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1-dev.6) を併用すると、水辺のホタルが波に合わせて水面に映ります。Iris で水面描画を有効にし、Ambience の「ホタル」をオンにしてください。水中や滝の側面には反射を描きません。Vesper Particles は不要です。
+
 ## ダウンロード
 
 | ダウンロード | 主な効果 | 導入先 |

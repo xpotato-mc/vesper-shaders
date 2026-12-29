@@ -126,6 +126,9 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
     vec3 hit=waterHit(start,dir,env,0.,w,false);
     return mix(env,hit,w);
 }
+#ifdef VESPER_WATER
+#include "/lib/fireflies.glsl"
+#endif
 void main() {
     vec3 dx=dFdx(relativePos), dy=dFdy(relativePos);
     vec3 face=cross(dx,dy);
@@ -289,6 +292,11 @@ void main() {
             if(aboveWeight>0. && transmitted>0.)skyRay=normalize(ray*aboveWeight+skyRay*transmitted);
             combined+=skyMix*waterSky(skyRay,sun,world);
         }
+#ifdef VESPER_WATER
+        if(inside<.001 && n.y>.85 && d<18. && vesperFirefly0.w+vesperFirefly1.w+vesperFirefly2.w+vesperFirefly3.w+vesperFirefly4.w>.001){
+            combined+=fireflyWater(relativePos,ray,fresnel)*(1.-smoothstep(12.,18.,d));
+        }
+#endif
         result.a=mix(alpha,innerAlpha,inside);
         result.rgb=combined/max(result.a,.001);
     }
