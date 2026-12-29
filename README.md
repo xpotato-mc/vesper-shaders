@@ -12,18 +12,18 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 | ダウンロード | 主な効果 | 導入先 |
 |---|---|---|
-| [Vesper Shaders 0.3.4](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.4/Vesper-Shaders-v0.3.4-mc1.21.1.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
-| [Vesper Particles 0.3.4](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.4/Vesper-Particles-v0.3.4-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
+| [Vesper Shaders 0.3.5](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.5/vesper-shaders-1.21.1-0.3.5.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
+| [Vesper Particles 0.3.5](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.5/vesper-particles-1.21.1-0.3.5.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
 | [Vesper Pacing 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0) | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
 必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
 
-[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.4) · [画質設定と天体観測](docs/sky.md)
+[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.5) · [画質設定と天体観測](docs/sky.md)
 
 ### シェーダーの導入
 
 1. Minecraft 1.21.1 用の [Iris](https://irisshaders.dev/) と対応する Sodium を導入し、一度ゲームを起動します。
-2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`Vesper-Shaders-v0.3.4-mc1.21.1.zip` を展開せずに `shaderpacks` に入れます。
+2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`vesper-shaders-1.21.1-0.3.5.zip` を展開せずに `shaderpacks` に入れます。
 3. 一覧から Vesper を選んで適用します。最初は「標準」で、水辺から空を見上げてみてください。雲と水面の波が動き、夕方になると両方が橙色に染まります。
 
 ### リソースパックの導入
@@ -31,7 +31,7 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えます。
 
 1. 「設定」→「リソースパック」からパックフォルダーを開きます。
-2. `Vesper-Particles-v0.3.4-mc1.21.1.zip` を入れ、一覧で有効にして「完了」を押します。
+2. `vesper-particles-1.21.1-0.3.5.zip` を入れ、一覧で有効にして「完了」を押します。
 
 雨が地面で跳ねる様子や、鍾乳石から落ちるしずくを見てみてください。水中では泡や浮遊物の一部を透明にして、視界を遮る粒を減らしています。粒子の生成数や動きは変わりません。
 
