@@ -187,6 +187,13 @@ def render(program, directory, width, height):
     scalar = gl('Uniform1f', None, c_int, c_float)
     integer = gl('Uniform1i', None, c_int, c_int)
     vector = gl('Uniform3f', None, c_int, c_float, c_float, c_float)
+    # Supply the same periodic corner samples as Iris for cloud rendering.
+    lattice = (ROOT / 'lattice.bin').read_bytes()
+    assert len(lattice) == 64 * 64 * 16
+    gl('TexParameteri', None, c_uint, c_uint, c_int)(0x0DE1, 0x2801, 0x2600)
+    gl('TexImage2D', None, c_uint, c_int, c_int, c_int, c_int, c_int, c_uint, c_uint, c_void_p)(
+        0x0DE1, 0, 0x8814, 64, 64, 0, 0x1908, 0x1406, lattice)
+    vector(location('cameraPosition'), 0, 70, 0)
     scalar(location('viewWidth'), width)
     scalar(location('viewHeight'), height)
     gl('PixelStorei', None, c_uint, c_int)(0x0D05, 1)  # GL_PACK_ALIGNMENT
@@ -200,6 +207,7 @@ def render(program, directory, width, height):
         ('fireball', 13, 18009, 34, -90, 0, (.05, .06, .11)),
         ('night', 1, 18000, 38, -90, 0, (.05, .06, .11)),
         ('rain', 1, 6000, 28, 90, 1, (.44, .47, .5)),
+        ('overcast', 1, 6000, 90, 90, .6, (.44, .47, .5)),
         ('solar', 4, 6000, 90, 90, 0, (.32, .37, .42)),
         ('lunar', 40, 18000, 90, -90, 0, (.05, .06, .11)),
     ]
@@ -230,6 +238,11 @@ def render(program, directory, width, height):
             raise RuntimeError(f"{name} rendering failed (GL error {error:#x})")
         if pixels.raw == pixels.raw[:3] * (width * height):
             raise RuntimeError(f"{name} produced a flat colour")
+        if name in ('rain', 'overcast'):
+            # Cool grey is expected, even in gaps and directly towards the sun.
+            rgb = pixels.raw
+            if max(b - r for r, b in zip(rgb[0::3], rgb[2::3])) > 18:
+                raise RuntimeError(f"{name} exposed blue sky or blue cloud shading")
         write_png(directory / (name + '.png'), width, height, pixels.raw)
     use(0)
     print(f"Saved {len(cases)} synthetic camera views to {directory}")
