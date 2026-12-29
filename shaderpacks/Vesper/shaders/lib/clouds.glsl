@@ -50,6 +50,10 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
     vec3 shade = mix(vec3(0.058,0.076,0.120), vec3(0.56,0.67,0.81), day);
     vec3 direct = mix(vec3(0.022,0.030,0.042), vec3(0.54,0.47,0.34), day);
     direct = mix(direct, vec3(0.88,0.36,0.12), dusk);
+    // Diffuse skylight loses its blue cast under a precipitation deck.
+    float deck = smoothstep(0.0, 0.55, rain);
+    shade = mix(shade, mix(vec3(.067,.077,.094), vec3(.64,.66,.68), day), deck);
+    direct = mix(direct, mix(vec3(.022,.026,.032), vec3(.36,.37,.38), day), deck);
     shade *= 1.0 - 0.34 * rain;
     direct *= (1.0 + 0.55 * glow) * (1.0 - 0.67 * rain);
     vec2 drift = vec2(64.0, -64.0) * (time / 3600.0);

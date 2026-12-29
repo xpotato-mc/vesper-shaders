@@ -253,8 +253,11 @@ vec3 vesperSkyTimed(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
         }
         sky = mix(sky, sum / float(VESPER_SKY_SAMPLES), visible);
     }
-    vec3 overcast = mix(vec3(0.084, 0.102, 0.130), vec3(0.49, 0.54, 0.59), clearDay);
-    return clamp(mix(sky, overcast, rain * 0.94), 0.0, 2.0);
+    // A continuous upper deck behind the broken lower clouds, including reflections.
+    float deck = smoothstep(0.0, 0.55, rain);
+    vec3 overcast = mix(vec3(0.084, 0.097, 0.116), vec3(0.53, 0.55, 0.57), clearDay);
+    overcast *= 1.0 - 0.11 * smoothstep(0.0, 1.0, ray.y);
+    return clamp(mix(sky, overcast, deck), 0.0, 2.0);
 }
 
 // External ephemerides own events unless a clock is supplied explicitly.
