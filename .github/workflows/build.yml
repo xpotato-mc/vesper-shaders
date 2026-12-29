@@ -12,6 +12,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify Pacing settings in an isolated working directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/pacing"
+          javac --release 21 -d "$RUNNER_TEMP/pacing" pacing/Settings.java pacing/SettingsTest.java
+          cd "$RUNNER_TEMP/pacing"
+          java -ea dev.vesper.pacing.SettingsTest
       - name: Verify particle silhouettes and sprite data
         run: |
           java tools/WaterSprites.java build/sprites

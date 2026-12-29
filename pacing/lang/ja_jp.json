@@ -1,0 +1,9 @@
+{
+  "vesper_pacing.adaptive": "モード：自動調整",
+  "vesper_pacing.fixed": "モード：固定",
+  "vesper_pacing.off": "モード：オフ",
+  "vesper_pacing.limit": "FPS 上限",
+  "vesper_pacing.range": "0 でゲーム設定に追従、10～259 で上限を指定",
+  "vesper_pacing.hint": "垂直同期をオフにし、ゲーム側にも上限を設定",
+  "vesper_pacing.error": "保存できませんでした。ログを確認してください"
+}

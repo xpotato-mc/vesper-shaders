@@ -14,7 +14,7 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 |---|---|---|
 | [Vesper Shaders 0.3.2](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.2/Vesper-Shaders-v0.3.2-mc1.21.1.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
 | [Vesper Particles 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
-| [Vesper Pacing 0.1.0-alpha.3](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)（試験版） | フレームの表示間隔を整える | `mods`（クライアントのみ） |
+| [Vesper Pacing 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0) | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
 必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
 
@@ -39,12 +39,14 @@ Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えま�
 
 Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mods` に入れます。
 
-- [NeoForge 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-neoforge-1.21.1.jar)　NeoForge 21.1.268 で Iris と Sodium を併用して確認しました。
-- [Fabric 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0-alpha.3/Vesper-Pacing-0.1.0-alpha.3-fabric-1.21.1.jar)　Fabric Loader 0.19.5 以上が必要です。Fabric での Iris 併用は未検証です。
+- [NeoForge 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0/Vesper-Pacing-0.1.0-neoforge-1.21.1.jar)　NeoForge 21.1.268 で Iris と Sodium を併用して確認しました。
+- [Fabric 版](https://github.com/xpotato-mc/vesper-shaders/releases/download/pacing-v0.1.0/Vesper-Pacing-0.1.0-fabric-1.21.1.jar)　Fabric Loader 0.19.5 以上が必要です。Fabric での Iris 併用は未検証です。
 
 ビデオ設定で垂直同期をオフにし、最大フレームレートを選ぶと、プレイ中の上限変更にも追従します。無制限または垂直同期オンの場合は Minecraft の標準制御に戻ります。
 
-**144 FPS にする例**　ゲーム側の上限を 150 FPS に設定し、初回起動後に `config/vesper-pacing.properties` の `maxFps=0` を `maxFps=144` に変更して再起動します。ゲーム側とファイル側の上限のうち、低い方が適用されます。[Pacing の設定と動作条件](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)
+NeoForge では「Mods」、Fabric では [Mod Menu](https://modrinth.com/mod/modmenu) から「Vesper Pacing」の設定画面を開きます。
+
+**144 FPS にする例**　垂直同期をオフにし、ゲーム側の上限を 150 FPS に設定します。Pacing で「自動調整」を選び、FPS 上限に 144 を入力して「完了」を押します。[設定と動作条件](pacing/README.md)
 
 ## 一室だけ明かりをつける
 
