@@ -26,5 +26,8 @@ bool insideGrid(ivec3 v){
     return all(greaterThanEqual(v,ivec3(0))) && all(lessThan(v,gridExtent));
 }
 const ivec3 cellSize=ivec3(8,4,8);
+// z=0..23 stores normal lamps and fires. Soul lamps have independent
+// extrema in z=24..47 so they never evict an ordinary lamp in the same cell.
+const ivec3 soulOffset=ivec3(0,0,24);
 const ivec3 lampBase=ivec3(0,96,0);
 ivec3 columnMask(ivec2 xz){ return ivec3(72+xz.x,96,xz.y); }

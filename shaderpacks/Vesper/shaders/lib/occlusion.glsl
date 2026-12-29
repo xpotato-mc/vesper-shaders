@@ -27,7 +27,8 @@ vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     }
     return vec3(1.);
 }
-vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire){
+vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire,out vec3 cold){
+    cold=vec3(0.);
     fire=vec3(0.);
     vec3 start=gridPos(p)+n*.035;
     // Keep both ends of the 7.9-block trace inside the snapped grid.
@@ -72,9 +73,11 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire){
         uint last=imageLoad(vesperGrid,cell+ivec3(24,0,0)).r^lampMask;
         uint flame=imageLoad(vesperGrid,cell+ivec3(48,0,0)).r;
         // The two atomic extrema coincide when the cell has just one lamp.
-        int count=flame!=0u?3:(last==first?1:2);
+        uint blue=imageLoad(vesperGrid,cell+soulOffset).r;
+        uint blueLast=blue==0u?0u:(imageLoad(vesperGrid,cell+soulOffset+ivec3(24,0,0)).r^lampMask);
+        int count=blue!=0u?(blue==blueLast?4:5):(flame!=0u?3:(last==first?1:2));
         for(int slot=0;slot<count;slot++){
-            uint code=slot==0 ? first : (slot==1 ? last : flame);
+            uint code=slot==0 ? first : (slot==1 ? last : (slot==2 ? flame : (slot==3 ? blue : blueLast)));
             if((code&lampFlag)==0u)continue;
             if(slot==1 && (code==first || (code>>23)!=1u))continue;
             ivec3 lamp=unpackLamp(code);
@@ -93,7 +96,11 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire){
                 vec3 pass=transmission(start,lamp,dist);
                 // Preserve the glass tint curve only for transmitted light.
                 // An opaque hit must contribute exactly zero.
-                if(any(greaterThan(pass,vec3(0.))))sum+=weight*mix(vec3(1.),pass,.94);
+                if(any(greaterThan(pass,vec3(0.)))){
+                    vec3 contribution=weight*mix(vec3(1.),pass,.94);
+                    sum+=contribution;
+                    if(slot>=3 || (slot==2 && (code&soulFlag)!=0u))cold+=contribution;
+                }
                 if(slot==2){
                     vec3 hue=(code&soulFlag)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
                     float wrap=.52+.48*clamp(facing/max(.01,dist),0.,1.);
@@ -103,6 +110,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire){
         }
     }
     }
+    cold*=strongest*coverage/max(total,1e-7);
     fire*=coverage;
     return mix(vec3(1.),sum/max(total,1e-7),strongest*coverage);
 }

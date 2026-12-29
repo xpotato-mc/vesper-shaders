@@ -19,12 +19,12 @@ in vec4 at_midBlock;
 
 void recordBlock(vec3 p,int id){
     // Test material before computing a block coordinate for every leaf.
-    if((id<10005 || id>10009) && !stained(id))return;
+    if((id<10005 || id>10010) && !stained(id))return;
     ivec3 v=ivec3(floor(gridPos(p+at_midBlock.xyz/64.)));
     if(!insideGrid(v))return;
     if(stained(id)) imageAtomicOr(vesperGrid,blockTexel(v),uint(id-10098)<<blockShift(v));
     if(id==10006 || id==10009) imageAtomicOr(vesperGrid,blockTexel(v),1u<<blockShift(v));
-    if(id==10005 || id==10007 || id==10008){
+    if(id==10005 || id==10010 || id==10007 || id==10008){
         ivec3 index=v/cellSize;
         uint bit=1u<<index.y;
         uint prior=imageAtomicOr(vesperGrid,columnMask(index.xz),bit);
@@ -37,13 +37,15 @@ void recordBlock(vec3 p,int id){
             }
         }
         uint code=packLamp(v);
-        if(id!=10005){
+        if(id==10007 || id==10008){
             imageAtomicMax(vesperGrid,lampBase+index+ivec3(48,0,0),code|(id==10008?soulFlag:0u));
             return;
         }
-        imageAtomicMax(vesperGrid,lampBase+index,code);
+        ivec3 slot=lampBase+index;
+        if(id==10010)slot+=soulOffset;
+        imageAtomicMax(vesperGrid,slot,code);
         // Store both extrema without races between duplicated mesh vertices.
-        imageAtomicMax(vesperGrid,lampBase+v/cellSize+ivec3(24,0,0),code^lampMask);
+        imageAtomicMax(vesperGrid,slot+ivec3(24,0,0),code^lampMask);
     }
 }
 #endif

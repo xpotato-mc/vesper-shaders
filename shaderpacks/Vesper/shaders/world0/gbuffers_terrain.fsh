@@ -53,11 +53,12 @@ void main(){
     vec3 sun=normalize(mat3(gbufferModelViewInverse)*sunPosition);
     float day=smoothstep(.015,.18,sun.y)*(1.0-.85*rainStrength);
     vec3 passRGB=vec3(1.), fire=vec3(0.);
+    vec3 cold=vec3(0.);
     bool camp=material==10007 || material==10008;
 #ifdef VESPER_GRID_ACTIVE
-    if(!camp && lm.x>.04 && material!=10005 && material!=10004){
+    if(!camp && lm.x>.04 && material!=10005 && material!=10010 && material!=10004){
         bool plant=material>=10001 && material<=10003;
-        passRGB=lampFilter(pos,plant ? vec3(0,1,0) : n,(material==10006 || material==10009) && abs(n.y)<.1,material==10009,fire);
+        passRGB=lampFilter(pos,plant ? vec3(0,1,0) : n,(material==10006 || material==10009) && abs(n.y)<.1,material==10009,fire,cold);
     }
 #endif
     float visibility=max(passRGB.r,max(passRGB.g,passRGB.b));
@@ -66,7 +67,12 @@ void main(){
     float skyWeight=smoothstep(.12,.96,lm.y);
     vec3 light=texture(lightmap,lm).rgb;
     vec3 skyOnly=texture(lightmap,vec2(.03125,lm.y)).rgb;
-    light-=max(light-skyOnly,vec3(0.))*(1.-passRGB);
+    // Replace only the transmitted block-light fraction. Preserve sky,
+    // colored glass, opaque blockers and the contribution of warm lamps.
+    vec3 localLight=max(light-skyOnly,vec3(0.));
+    light-=localLight*(1.-passRGB);
+    float peak=max(localLight.r,max(localLight.g,localLight.b));
+    light+=cold*(vec3(.32,.82,1.)*peak-localLight);
     float cosine=max(dot(n,sun),0.);
     vec3 lit=vec3(skyWeight);
 #ifdef VESPER_SHADOWS
