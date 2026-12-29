@@ -53,7 +53,7 @@ void main() {
     uv=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
     vec3 p=(shadowModelViewInverse*gl_ModelViewMatrix*gl_Vertex).xyz;
 #ifdef VESPER_GRID_ACTIVE
-    recordBlock(p,int(mc_Entity.x));
+    recordBlock(p,caster==10011 ? 10008 : caster);
 #endif
     gl_Position=gl_ProjectionMatrix*shadowModelView*vec4(sway(p),1.0);
 }

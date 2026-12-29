@@ -38,7 +38,7 @@ vec3 hanging(vec3 p){
 }
 vec3 sway(vec3 pos) {
     int id=int(mc_Entity.x);
-    if(id==10010 || id==10005 || id==10008)return hanging(pos);
+    if(id==10010 || id==10005 || id==10011)return hanging(pos);
     if (id<10001 || id>10004) return pos;
     float tip=gl_MultiTexCoord0.y<mc_midTexCoord.y ? 1.0 : 0.0;
     float weight=id==10004 ? .32 : id==10003 ? .5+.5*tip : id==10002 ? .5*tip : tip;
