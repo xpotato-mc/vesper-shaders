@@ -1,6 +1,10 @@
 #version 330 compatibility
 #define VESPER_SHAFT_STEPS 6 // [0 4 6 10 16]
 #include "/lib/options.glsl"
+#if defined(GL_ARB_derivative_control) && VESPER_SHAFT_STEPS >= 10
+#extension GL_ARB_derivative_control : enable
+#define VESPER_SHAFT_PAIRS
+#endif
 #define VESPER_CAVE_STRENGTH 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5 2.0]
 #include "/lib/shade.glsl"
 // Iris reads the symbolic format. The GLSL compiler also needs a declaration.
@@ -53,7 +57,9 @@ void main(){
     vec3 ray=mat3(gbufferModelViewInverse)*normalize(eye.xyz);
     float hitDistance=length(eye.xyz)/max(eye.w,1.e-6);
     float distanceToEnd=min(hitDistance-.055,min(shadowDistance*.76,88.));
+#ifndef VESPER_SHAFT_PAIRS
     if(distanceToEnd<.5)return;
+#endif
     vec3 origin=gbufferModelViewInverse[3].xyz;
     vec3 start=shadowCoord(origin);
     vec3 finish=shadowCoord(origin+ray*distanceToEnd);
@@ -67,17 +73,35 @@ void main(){
     float stepSize=distanceToEnd/float(count);
     vec3 stride=(finish-start)/float(count);
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    int first=0, spacing=1;
+#ifdef VESPER_SHAFT_PAIRS
+    // Adjacent outdoor pixels divide one full set of strata. Only pair
+    // matching depths and visibility classes. Keep all lanes alive until
+    // the final derivative, even for rays shorter than half a block.
+    float parity=mod(floor(gl_FragCoord.x),2.);
+    float orientation=dFdxFine(parity);
+    float side=(1.-2.*parity)*orientation;
+    vec4 state=vec4(distanceToEnd,float(count),openAir,step(.999999,depth));
+    vec4 diff=abs(dFdxFine(state));
+    bool paired=shade==0. && abs(orientation)==1. && count>=6
+                && diff.x<.04 && diff.y==0. && diff.z==0. && diff.w==0.
+                && (count&1)==0;
+    if(paired){
+        first=int(parity);
+        spacing=2;
+    }
+#endif
     vec3 sum=vec3(0.);
     float meanSquare=0.;
     if(openAir==1.){
-        for(int i=0;i<count;i++){
+        for(int i=first;i<count;i+=spacing){
             float t=float(i)+jitter;
             vec3 flux=openSkyFlux(start+t*stride)*cloudLight(origin+ray*(t*stepSize),sun);
             sum+=flux;
             float luma=dot(flux,vec3(.21,.72,.07));
             meanSquare+=luma*luma;
         }
-    }else for(int i=0;i<count;i++){
+    }else for(int i=first;i<count;i+=spacing){
         float t=float(i)+jitter;
         vec3 q=start+t*stride;
         vec3 flux=solarFlux(q,shade,openAir);
@@ -87,6 +111,15 @@ void main(){
         float luma=dot(flux,vec3(.21,.72,.07));
         meanSquare+=luma*luma;
     }
+#ifdef VESPER_SHAFT_PAIRS
+    vec4 moments=vec4(sum,meanSquare);
+    vec4 pairSum=2.*moments+side*dFdxFine(moments);
+    if(distanceToEnd<.5)return;
+    if(paired){
+        sum=pairSum.rgb;
+        meanSquare=pairSum.a;
+    }
+#endif
     float mean=dot(sum,vec3(.21,.72,.07))/float(count);
     if(mean<.00001)return;
     float contrast=clamp(4.*(meanSquare/float(count)-mean*mean),0.,1.);
