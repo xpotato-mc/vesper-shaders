@@ -20,19 +20,19 @@ in vec4 at_midBlock;
 void recordBlock(vec3 p,int id){
     ivec3 v=ivec3(floor(gridPos(p+at_midBlock.xyz/64.)));
     if(!insideGrid(v))return;
-    if(stained(id)) imageAtomicMax(vesperGrid,v,uint(id-10098));
-    if(id==10006) imageAtomicMax(vesperGrid,v,1u);
+    if(stained(id)) imageAtomicOr(vesperGrid,blockTexel(v),uint(id-10098)<<blockShift(v));
+    if(id==10006) imageAtomicOr(vesperGrid,blockTexel(v),1u<<blockShift(v));
     if(id==10005 || id==10007 || id==10008){
         ivec3 index=v/cellSize;
         imageAtomicOr(vesperGrid,columnMask(index.xz),1u<<index.y);
-        uint code=0x200000u|uint(v.x)|uint(v.y<<7)|uint(v.z<<14);
+        uint code=packLamp(v);
         if(id!=10005){
-            imageAtomicMax(vesperGrid,lampBase+index+ivec3(24,0,0),code|(id==10008?0x400000u:0u));
+            imageAtomicMax(vesperGrid,lampBase+index+ivec3(48,0,0),code|(id==10008?soulFlag:0u));
             return;
         }
         imageAtomicMax(vesperGrid,lampBase+index,code);
         // Store both extrema without races between duplicated mesh vertices.
-        imageAtomicMax(vesperGrid,lampBase+v/cellSize+ivec3(12,0,0),code^0x1fffffu);
+        imageAtomicMax(vesperGrid,lampBase+v/cellSize+ivec3(24,0,0),code^lampMask);
     }
 }
 #endif

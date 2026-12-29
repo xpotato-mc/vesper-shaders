@@ -29,8 +29,12 @@ class ReflectionGridTest {
  }
  static void voxel(int x,int y,int z,int value){
     glTexSubImage3D(GL_TEXTURE_3D,0,x,y,z,1,1,1,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[]{value});
-    if(y>=96 && x<36 && value!=0)glTexSubImage3D(GL_TEXTURE_3D,0,36+x%12,96,z,1,1,1,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[]{1<<(y-96)});
+    if(y>=96 && x<72 && value!=0)glTexSubImage3D(GL_TEXTURE_3D,0,72+x%24,96,z,1,1,1,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[]{1<<(y-96)});
  }
+ static void block(int x,int y,int z,int value){
+    voxel(x>>1,y,z>>1,value<<((x&1)*8+(z&1)*16));
+ }
+ static int lamp(int x,int y,int z){return 0x800000|x|(y<<8)|(z<<15);}
  public static void main(String[] args)throws Exception{
     if(!glfwInit())throw new Error();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
     long w=glfwCreateWindow(960,540,"Vesper",0,0);glfwMakeContextCurrent(w);GL.createCapabilities();
@@ -55,6 +59,31 @@ class ReflectionGridTest {
     glTexSubImage3D(GL_TEXTURE_3D,0,0,0,0,96,120,96,GL_RED_INTEGER,GL_UNSIGNED_INT,new int[96*120*96]);
     glBindImageTexture(0,tex,0,true,0,GL_READ_WRITE,GL_R32UI);
     glViewport(0,0,16,16);
+    String shadow=src("world0/shadow.vsh");
+    String common="#version 430 compatibility\nuniform vec3 cameraPosition;\n"+src("lib/grid.glsl").replace("#include \"/lib/glass.glsl\"",src("lib/glass.glsl"));
+    int writer=link(common+"\nconst vec4 at_midBlock=vec4(0);\n"+
+        shadow.substring(shadow.indexOf("void recordBlock"),shadow.indexOf("#endif",shadow.indexOf("void recordBlock")))+"""
+        layout(location=0)out vec4 result;
+        void main(){
+            int k=int(gl_FragCoord.x)%4;
+            vec3 p=vec3(70.5,.5,70.5)+vec3(k%2,0,k/2);
+            recordBlock(p,k==0 ? 10006 : 10100+k);
+            recordBlock(vec3(75.5,.5,75.5),10005);
+            result=vec4(1.);
+        }
+        """);
+    draw("packed writes",1,1,1);
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+    int packed=link(common+"""
+        layout(location=0)out vec4 result;
+        void main(){
+            uint word=imageLoad(vesperGrid,ivec3(83,48,83)).r;
+            uint code=imageLoad(vesperGrid,lampBase+ivec3(21,12,21)).r;
+            result=vec4(word==0x05040301u,all(equal(unpackLamp(code),ivec3(171,48,171))),
+                imageLoad(vesperGrid,columnMask(ivec2(21))).r==(1u<<12),1.);
+        }
+        """);
+    draw("independent wall and glass bytes, far lamp and mask",1,1,1);
     int grid=link("#version 430 compatibility\nuniform vec3 cameraPosition;\n"+src("lib/grid.glsl").replace("#include \"/lib/glass.glsl\"",src("lib/glass.glsl"))+src("lib/occlusion.glsl")+"""
     layout(location=0)out vec4 result;
     uniform bool wall,showFire;
@@ -69,34 +98,34 @@ class ReflectionGridTest {
     draw("empty",1,1,1);
     glUniform1i(glGetUniformLocation(grid,"showFire"),1);
     draw("unlit fire",0,0,0);
-    voxel(30,108,6,0x200000|48|(48<<7)|(50<<14));
+    voxel(60,108,12,lamp(96,48,98));
     draw("lit campfire",.702f,.386f,.126f);
-    voxel(48,48,49,1);draw("campfire behind wall",0,0,0);
-    voxel(48,48,49,0);
-    voxel(30,108,6,0x600000|48|(48<<7)|(50<<14));
+    block(96,48,97,1);draw("campfire behind wall",0,0,0);
+    block(96,48,97,0);
+    voxel(60,108,12,0x1000000|lamp(96,48,98));
     draw("soul campfire",.112f,.534f,.702f);
-    voxel(30,108,6,0);
+    voxel(60,108,12,0);
     glUniform1i(glGetUniformLocation(grid,"showFire"),0);
-    voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
+    voxel(12,108,12,lamp(96,48,99));
     draw("front",1,1,1);
-    voxel(48,48,49,1);draw("wall",0,0,0);
-    voxel(48,48,49,16);draw("red glass",.9812f,.2198f,.1728f);
-    voxel(48,48,50,13);draw("red then blue",.263f,.118f,.173f);
-    voxel(48,48,49,0);voxel(48,48,50,0);draw("window",1,1,1);
-    voxel(6,108,6,0x200000|48|(48<<7)|(47<<14));draw("behind face",1,1,1);
+    block(96,48,97,1);draw("wall",0,0,0);
+    block(96,48,97,16);draw("red glass",.9812f,.2198f,.1728f);
+    block(96,48,98,13);draw("red then blue",.263f,.118f,.173f);
+    block(96,48,97,0);block(96,48,98,0);draw("window",1,1,1);
+    voxel(12,108,12,lamp(96,48,95));draw("behind face",1,1,1);
     glUniform1i(glGetUniformLocation(grid,"wall"),1);
     draw("exterior wall",0,0,0);
     glUniform1i(glGetUniformLocation(grid,"wall"),0);
-    voxel(6,108,6,0x200000|48|(50<<7)|(48<<14));draw("grazing",1,1,1);
-    voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
-    voxel(48,48,49,1);
-    voxel(18,108,6,(0x200000|48|(48<<7)|(49<<14))^0x1fffff);
+    voxel(12,108,12,lamp(96,50,96));draw("grazing",1,1,1);
+    voxel(12,108,12,lamp(96,48,99));
+    block(96,48,97,1);
+    voxel(36,108,12,(lamp(96,48,97))^0x7fffff);
     draw("second lamp before wall",.83f,.83f,.83f);
-    voxel(18,108,6,0);
-    voxel(6,108,6,0);
-    voxel(48,48,49,0);
-    voxel(6,108,7,0x200000|48|(48<<7)|(56<<14));
-    voxel(48,48,55,16);
+    voxel(36,108,12,0);
+    voxel(12,108,12,0);
+    block(96,48,97,0);
+    voxel(12,108,13,lamp(96,48,104));
+    block(96,48,103,16);
     int shift=glGetUniformLocation(grid,"shift");
     for(float z:new float[]{3.49f,3.51f,4.0f,2f,1f,0f}){
         glUniform1f(shift,z);
@@ -105,21 +134,23 @@ class ReflectionGridTest {
         draw("tint across old cutoff "+z,1-.02f*a,1-.83f*a,1-.88f*a);
     }
     glUniform1f(shift,0);
-    voxel(6,108,7,0);
-    voxel(48,48,55,0);
+    voxel(12,108,13,0);
+    block(96,48,103,0);
     int camera=glGetUniformLocation(grid,"cameraPosition");
-    for(int i=0;i<=5;i++){
-        int z=48-8*i;
-        voxel(6,108,z/8,0x200000|48|(48<<7)|((z+3)<<14));
-        voxel(48,48,z+1,1);
+    for(int i=-11;i<=11;i++){
+        int z=96-8*i;
+        voxel(12,108,z/8,lamp(96,48,z+3));
         for(float delta:new float[]{-3.999f,3.999f}){
             float eye=8*i+delta;
             glUniform3f(camera,0,0,eye);
-            double t=Math.clamp((Math.sqrt(.5+(eye-.5)*(eye-.5))-27)/8,0,1);
+            double t=Math.clamp((Math.hypot(.5,eye-.5)-68)/16,0,1);
             float f=(float)(t*t*(3-2*t));
-            draw("camera "+eye,f,f,f);
+            block(96,48,z+1,1);
+            draw("wall "+eye,f,f,f);
+            block(96,48,z+1,0);
+            draw("window "+eye,1,1,1);
         }
-        voxel(6,108,z/8,0);
+        voxel(12,108,z/8,0);
     }
     int beam=link("""
     #version 430 compatibility

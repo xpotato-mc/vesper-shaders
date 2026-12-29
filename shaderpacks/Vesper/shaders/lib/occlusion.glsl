@@ -6,13 +6,13 @@ vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     vec3 next=(.5+sign(ray)*(.5-fract(start)))*delta;
     vec3 pass=vec3(1.);
     float entry=0.;
-    // The start is within 35.035 blocks of [44,52) on every axis.
+    // The working volume leaves at least 8 blocks for the lamp search.
     // Steps are monotone toward an in-grid light, so every cell is in bounds.
     // At most floor(sqrt(3)*7.9 + 1.5) = 15 grid crossings.
     for(int i=0;i<16;i++){
         if(all(equal(cell,target)))return pass;
 
-        uint id=imageLoad(vesperGrid,cell).r;
+        uint id=(imageLoad(vesperGrid,blockTexel(cell)).r>>blockShift(cell))&255u;
         if(id==1u)return vec3(0.);
         float nearest=min(next.x,min(next.y,next.z));
         // Soften partial intersections at the edges of coloured panes.
@@ -30,8 +30,10 @@ vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
 vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     fire=vec3(0.);
     vec3 start=gridPos(p)+n*.035;
-    float edge=length(p);
-    if(edge>=35.)return vec3(1.);
+    // Keep both ends of the 7.9-block trace inside the snapped grid.
+    float horizontal=length(p.xz);
+    if(horizontal>=84. || abs(p.y)>=35.)return vec3(1.);
+    float coverage=(1.-smoothstep(68.,84.,horizontal))*(1.-smoothstep(27.,35.,abs(p.y)));
     const float radius=7.9;
     vec3 size=vec3(cellSize);
     // Project the front hemisphere onto each axis. On the rear side
@@ -46,7 +48,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
         upper=mix(upper,back,lessThan(n,vec3(0.)));
     }
     ivec3 lo=max(ivec3(0),ivec3(floor((start-lower+.5)/size)));
-    ivec3 hi=min(ivec3(96)/cellSize-1,ivec3(floor((start+upper-.5)/size)));
+    ivec3 hi=min(gridExtent/cellSize-1,ivec3(floor((start+upper-.5)/size)));
     float total=0., strongest=0.;
     vec3 sum=vec3(0.);
     uint range=((1u<<(hi.y+1))-1u)&~((1u<<lo.y)-1u);
@@ -62,15 +64,15 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
         ivec3 cell=lampBase+index;
         uint first=imageLoad(vesperGrid,cell).r;
 
-        uint last=imageLoad(vesperGrid,cell+ivec3(12,0,0)).r^0x1fffffu;
-        uint flame=imageLoad(vesperGrid,cell+ivec3(24,0,0)).r;
+        uint last=imageLoad(vesperGrid,cell+ivec3(24,0,0)).r^lampMask;
+        uint flame=imageLoad(vesperGrid,cell+ivec3(48,0,0)).r;
         // The two atomic extrema coincide when the cell has just one lamp.
         int count=flame!=0u?3:(last==first?1:2);
         for(int slot=0;slot<count;slot++){
             uint code=slot==0 ? first : (slot==1 ? last : flame);
-            if((code&0x200000u)==0u)continue;
-            if(slot==1 && (code==first || (code>>21)!=1u))continue;
-            ivec3 lamp=ivec3(code&127u,(code>>7)&127u,(code>>14)&127u);
+            if((code&lampFlag)==0u)continue;
+            if(slot==1 && (code==first || (code>>23)!=1u))continue;
+            ivec3 lamp=unpackLamp(code);
             vec3 d=vec3(lamp)+.5-start;
             float dist=length(d);
             // Full walls block interior lamps. Never suppress exposed grass tops this way.
@@ -86,7 +88,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
                 // An opaque hit must contribute exactly zero.
                 if(any(greaterThan(pass,vec3(0.))))sum+=weight*mix(vec3(1.),pass,.94);
                 if(slot==2){
-                    vec3 hue=(code&0x400000u)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
+                    vec3 hue=(code&soulFlag)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
                     float wrap=.52+.48*clamp(facing/max(.01,dist),0.,1.);
                     fire=max(fire,pass*hue*(wrap*(1.-smoothstep(2.,7.,dist))/(1.+.11*dist*dist)));
                 }
@@ -94,6 +96,6 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
         }
     }
     }
-    fire*=1.-smoothstep(27.,35.,edge);
-    return mix(vec3(1.),sum/max(total,1e-7),strongest*(1.-smoothstep(27.,35.,edge)));
+    fire*=coverage;
+    return mix(vec3(1.),sum/max(total,1e-7),strongest*coverage);
 }
