@@ -67,7 +67,7 @@ class ReflectionGridTest {
         void main(){
             int k=int(gl_FragCoord.x)%4;
             vec3 p=vec3(70.5,.5,70.5)+vec3(k%2,0,k/2);
-            recordBlock(p,k==0 ? 10006 : 10100+k);
+            recordBlock(p,k==0 ? 10009 : 10100+k);
             recordBlock(vec3(75.5,.5,75.5),10005);
             result=vec4(1.);
         }
@@ -86,12 +86,13 @@ class ReflectionGridTest {
     draw("independent wall and glass bytes, far lamp and mask",1,1,1);
     int grid=link("#version 430 compatibility\nuniform vec3 cameraPosition;\n"+src("lib/grid.glsl").replace("#include \"/lib/glass.glsl\"",src("lib/glass.glsl"))+src("lib/occlusion.glsl")+"""
     layout(location=0)out vec4 result;
-    uniform bool wall,showFire;
+    uniform bool wall,showFire,ground;
     uniform float shift;
     void main(){
      vec3 p=vec3(.5,.5,.5+shift)-cameraPosition;
      vec3 fire;
-     vec3 f=lampFilter(p,vec3(0,0,1),wall,fire);
+     if(ground)p.y=0.;
+     vec3 f=lampFilter(p,ground?vec3(0,1,0):vec3(0,0,1),wall,ground,fire);
      result=vec4(showFire?fire:f,1);
     }
     """);
@@ -106,6 +107,22 @@ class ReflectionGridTest {
     draw("soul campfire",.112f,.534f,.702f);
     voxel(60,108,12,0);
     glUniform1i(glGetUniformLocation(grid,"showFire"),0);
+    int ground=glGetUniformLocation(grid,"ground"), glow=glGetUniformLocation(grid,"showFire");
+    glUniform1i(ground,1);
+    voxel(60,108,12,lamp(96,49,98));
+    draw("exposed grass top",1,1,1);
+    glUniform1i(glow,1);
+    // The ray from the lower lawn crosses the first dirt riser.
+    block(96,48,97,1);
+    draw("dirt step blocks direct fire",0,0,0);
+    glUniform1i(glow,0);
+    draw("dirt step blocks lightmap",0,0,0);
+    block(96,48,97,0);
+    voxel(60,108,12,0);
+    voxel(60,107,12,lamp(96,47,98));
+    draw("campfire below grass rim",0,0,0);
+    voxel(60,107,12,0);
+    glUniform1i(ground,0);
     voxel(12,108,12,lamp(96,48,99));
     draw("front",1,1,1);
     block(96,48,97,1);draw("wall",0,0,0);

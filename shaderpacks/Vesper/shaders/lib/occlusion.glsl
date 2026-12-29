@@ -27,7 +27,7 @@ vec3 transmission(vec3 start,ivec3 target,float distanceToLamp){
     }
     return vec3(1.);
 }
-vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
+vec3 lampFilter(vec3 p,vec3 n,bool solidWall,bool ground,out vec3 fire){
     fire=vec3(0.);
     vec3 start=gridPos(p)+n*.035;
     // Keep both ends of the 7.9-block trace inside the snapped grid.
@@ -41,7 +41,7 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     // Use the other two components to avoid cancellation near axial faces.
     // Walls also count blocked lamps, so they require the full sphere.
     vec3 lower=vec3(radius), upper=vec3(radius);
-    if(!solidWall){
+    if(!solidWall && !ground){
         vec3 sq=n*n;
         vec3 back=min(vec3(radius),radius*sqrt((sq.yzx+sq.zxy)/max(dot(n,n),1.e-12))+.001);
         lower=mix(lower,back,greaterThan(n,vec3(0.)));
@@ -75,9 +75,11 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
             ivec3 lamp=unpackLamp(code);
             vec3 d=vec3(lamp)+.5-start;
             float dist=length(d);
-            // Full walls block interior lamps. Never suppress exposed grass tops this way.
+            // A buried fire cannot illuminate the top of its surrounding rim.
+            // Keep ordinary lamp weighting on upward-facing terrain.
+            bool rejectBack = solidWall || (ground && slot==2);
             float facing=dot(n,d);
-            float weight=(1.-smoothstep(3.8,radius,dist))*(solidWall ? 1. : smoothstep(0.,.35,facing));
+            float weight=(1.-smoothstep(3.8,radius,dist))*(rejectBack ? 1. : smoothstep(0.,.35,facing));
             if(weight<=0.)continue;
             strongest=max(strongest,weight);
             weight/=1.+dist*dist;

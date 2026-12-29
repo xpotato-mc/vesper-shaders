@@ -21,7 +21,7 @@ void recordBlock(vec3 p,int id){
     ivec3 v=ivec3(floor(gridPos(p+at_midBlock.xyz/64.)));
     if(!insideGrid(v))return;
     if(stained(id)) imageAtomicOr(vesperGrid,blockTexel(v),uint(id-10098)<<blockShift(v));
-    if(id==10006) imageAtomicOr(vesperGrid,blockTexel(v),1u<<blockShift(v));
+    if(id==10006 || id==10009) imageAtomicOr(vesperGrid,blockTexel(v),1u<<blockShift(v));
     if(id==10005 || id==10007 || id==10008){
         ivec3 index=v/cellSize;
         imageAtomicOr(vesperGrid,columnMask(index.xz),1u<<index.y);
