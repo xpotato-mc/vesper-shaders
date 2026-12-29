@@ -8,9 +8,11 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 [開発ロードマップと天体の観測手順](ROADMAP.md)
 
-## 開発版のホタルの反射
+## 開発版の陽炎とホタルの反射
 
-[0.3.6-dev.2](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.6-dev.2) と [Principia Ambience 0.2.1-dev.6](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1-dev.6) を併用すると、水辺のホタルが波に合わせて水面に映ります。Iris で水面描画を有効にし、Ambience の「ホタル」をオンにしてください。水中や滝の側面には反射を描きません。Vesper Particles は不要です。
+[0.3.6-dev.3](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.6-dev.3) と [Principia Ambience 0.2.1-dev.6](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1-dev.6) を併用すると、水辺のホタルが波に合わせて水面に映ります。Iris で水面描画を有効にし、Ambience の「ホタル」をオンにしてください。水中や滝の側面には反射を描きません。Vesper Particles は不要です。
+
+焚き火・松明・火ブロック・点火中の通常のかまどの上では、背景が熱気で揺らぎます。Iris でこの開発版を選び、Ambience の「設定 → Ambience → 描画 → 陽炎」をオンにしてください。専用の連携 ZIP は不要です。カメラから9ブロック以内で近い順に最大4か所が対象です。壁の向こうにある火元も4枠に含まれます。水中では歪みを止め、奥行きが急変する輪郭では歪みを抑えます。Ambience がない場合は陽炎を描きません。
 
 ## ダウンロード
 

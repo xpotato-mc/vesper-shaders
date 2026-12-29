@@ -1,6 +1,7 @@
 #version 330 compatibility
 #include "/lib/options.glsl"
 uniform sampler2D colortex0;
+#include "/lib/heat.glsl"
 in vec2 uv;
 /* RENDERTARGETS: 0 */
 layout(location=0) out vec4 color;
@@ -9,10 +10,12 @@ vec3 bright(vec2 q){
     return v*smoothstep(.78,1.06,dot(v,vec3(.27,.62,.11)));
 }
 void main(){
-    color=texture(colortex0,uv);
 #if VESPER_DIAGNOSTIC != 0
+    color=texture(colortex0,uv);
     return;
 #endif
+    vec2 sourceUV=heatCoord(uv);
+    color=textureLod(colortex0,sourceUV,0.);
     vec3 c=max(color.rgb,vec3(0.));
 #ifdef VESPER_BLOOM
     vec2 size=vec2(textureSize(colortex0,0));
@@ -20,7 +23,7 @@ void main(){
     vec2 dir=vec2(1.,0.);
     vec3 halo=vec3(0.);
     for(int i=0;i<8;i++){
-        halo+=bright(uv+dir*texel*2.4)*.64+bright(uv+dir*texel*7.)*.36;
+        halo+=bright(sourceUV+dir*texel*2.4)*.64+bright(sourceUV+dir*texel*7.)*.36;
         dir=mat2(.707107,.707107,-.707107,.707107)*dir;
     }
     c+=halo*(.17/8.);
