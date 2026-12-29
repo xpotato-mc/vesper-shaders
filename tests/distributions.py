@@ -37,6 +37,17 @@ assert clear_colors['colortex2ClearColor'] == (0., 0., 0., 0.)
 
 # Preserve Iris's symbolic format directive even if the GLSL path changes.
 composite = Path('shaderpacks/Vesper/shaders/world0/composite.fsh').read_text()
+# The format declarations now live in the shared shaft program.
+include = '#include "/lib/shafts.glsl"'
+assert include in composite and 'RENDERTARGETS: 5' in composite
+assert '#define VESPER_SHAFT_PREFILTER' in composite
+root = Path('shaderpacks/Vesper/shaders')
+resolve = (root/'world0/composite1.fsh').read_text()
+assert include in resolve and 'RENDERTARGETS: 0' in resolve
+assert 'VESPER_SHAFT_PREFILTER' not in resolve
+assert 'size.buffer.colortex5=0.5 0.5' in (root/'shaders.properties').read_text().splitlines()
+composite = composite.replace(include, (root/'lib/shafts.glsl').read_text())
+assert re.search(r'^const int colortex5Format\s*=\s*RGBA16F\s*;', composite, re.M)
 assert re.search(r'^const int colortex0Format\s*=\s*RGBA16F\s*;', composite, re.M)
 assert re.search(r'^const int RGBA16F\s*=\s*34842\s*;', composite, re.M)
 
