@@ -33,6 +33,7 @@ jobs:
           sudo apt-get install -y libegl1 libgl1-mesa-dri libegl-mesa0 libgl1
           python3 tools/check_sky.py --render-dir build/views
           python3 tests/sky_geometry.py
+          python3 tests/sky_stability.py
           python3 tests/surface.py
           python3 tests/distributions.py
           unzip -t build/distributions/Vesper-Particles-*.zip

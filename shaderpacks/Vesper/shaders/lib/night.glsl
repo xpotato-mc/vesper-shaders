@@ -8,7 +8,9 @@
 #define VESPER_SHOWERS
 #define VESPER_FIREBALLS
 #define VESPER_AURORA 1 // [0 1 2]
-uniform float temperature;
+// Shared by direct sky and reflected rays. Iris samples raw temperature
+// at the player's block, so biome boundaries are discrete even while walking.
+uniform float vesperAuroraTemperature;
 
 float vesperGalaxy(vec3 d) {
     float lat = dot(d, normalize(vec3(.48,-.64,.60)));
@@ -221,7 +223,7 @@ vec3 vesperEvents(vec3 ray, vec3 sun, float pixel, int day, int ticks, float dar
         if (day%40==13) light += darkness*vesperTrail(ray,pixel,day,ticks,24000,3u);
 #endif
 #if VESPER_AURORA > 0
-        vec3 curtain = darkness*vesperCurtain(ray,day,ticks,temperature);
+        vec3 curtain = darkness*vesperCurtain(ray,day,ticks,vesperAuroraTemperature);
 #ifdef VESPER_CORONA
         if(day%64==25) curtain += darkness*vesperGreatAurora(ray,ticks);
 #endif
