@@ -56,7 +56,7 @@ void main(){
     vec3 cold=vec3(0.);
     bool camp=material==10007 || material==10008;
 #ifdef VESPER_GRID_ACTIVE
-    if(!camp && lm.x>.04 && material!=10005 && material!=10010 && material!=10004){
+    if(!camp && lm.x>.04 && material!=10005 && (material<10011 || material>10013) && material!=10004){
         bool plant=material>=10001 && material<=10003;
         passRGB=lampFilter(pos,plant ? vec3(0,1,0) : n,(material==10006 || material==10009) && abs(n.y)<.1,material==10009,fire,cold);
     }
