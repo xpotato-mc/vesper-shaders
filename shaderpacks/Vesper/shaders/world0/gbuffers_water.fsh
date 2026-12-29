@@ -82,7 +82,11 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,boo
         vec2 hit=.5+.5*projected.xy/projected.w;
         if(any(greaterThan(abs(hit-.5),vec2(.499))))return env;
         vec4 samplePos=gbufferProjectionInverse*vec4(2.*hit-1.,textureLod(depthtex1,hit,0.).r*2.-1.,1.);
-        float error=samplePos.z/max(1e-6,samplePos.w)-probe.z;
+        float sceneZ=samplePos.z/max(1e-6,samplePos.w);
+        // A ray heading away from the camera cannot strike an object
+        // nearer than its origin. Continue beyond foreground silhouettes.
+        if(dir.z<=0. && sceneZ>start.z+.06){lo=hi;continue;}
+        float error=sceneZ-probe.z;
         if(!(error>0.)){lo=hi;continue;}
         for(int j=0;j<4;j++){
             float t=(hi+lo)*.5;
@@ -98,7 +102,9 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,boo
                 if(max(gap.x,gap.y)<.25)break;
             }
             vec4 b=gbufferProjectionInverse*vec4(2.*q-1.,textureLod(depthtex1,q,0.).r*2.-1.,1.);
-            float delta=b.z/max(1e-6,b.w)-p.z;
+            float z=b.z/max(1e-6,b.w);
+            if(dir.z<=0. && z>start.z+.06){lo=t;continue;}
+            float delta=z-p.z;
             if(delta>0.){hi=t;hit=q;error=delta;}
             else lo=t;
         }

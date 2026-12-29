@@ -90,9 +90,9 @@ class ReflectionGridTest {
     uniform float shift;
     void main(){
      vec3 p=vec3(.5,.5,.5+shift)-cameraPosition;
-     vec3 fire;
+     vec3 fire,cold;
      if(ground)p.y=0.;
-     vec3 f=lampFilter(p,ground?vec3(0,1,0):vec3(0,0,1),wall,ground,fire);
+     vec3 f=lampFilter(p,ground?vec3(0,1,0):vec3(0,0,1),wall,ground,fire,cold);
      result=vec4(showFire?fire:f,1);
     }
     """);
