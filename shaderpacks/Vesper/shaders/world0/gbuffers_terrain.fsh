@@ -30,18 +30,24 @@ uniform int isEyeInWater;
 #endif
 #include "/lib/beam.glsl"
 vec3 filteredShadow(vec3 p,vec3 n) {
-    vec3 coord=shadowCoord(p+n*(1.2*shadowDistance/float(shadowMapResolution)));
+    // Orthographic shadow projection: transform the plane normal by the
+    // inverse transpose of the diagonal projection after the view rotation.
+    vec3 normal=mat3(shadowModelView)*n;
+    vec2 scale=shadowProjection[2][2]/vec2(shadowProjection[0][0],shadowProjection[1][1]);
+    float nz=normal.z;
+    vec2 slope=-normal.xy*scale/(abs(nz)<.05 ? (nz<0. ? -.05 : .05) : nz);
+    vec3 coord=shadowCoord(p);
 #ifdef VESPER_SOFT
     vec3 soft=vec3(0.);
     for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
         float weight=float((2-abs(i))*(2-abs(j)));
-        soft+=weight*sunlightAt(coord+vec3(vec2(i,j)*1.22/float(shadowMapResolution),0),.00012);
+        soft+=weight*sunlightAt(coord,vec2(i,j)*1.22/float(shadowMapResolution),slope,.00012);
     }
     return soft/16.;
 #else
     vec2 d=vec2(.55,-.55)/float(shadowMapResolution);
-    vec3 lit=sunlightAt(coord+vec3(d.xx,0),.00012)+sunlightAt(coord+vec3(d.xy,0),.00012)
-             +sunlightAt(coord+vec3(d.yx,0),.00012)+sunlightAt(coord+vec3(d.yy,0),.00012);
+    vec3 lit=sunlightAt(coord,d.xx,slope,.00012)+sunlightAt(coord,d.xy,slope,.00012)
+             +sunlightAt(coord,d.yx,slope,.00012)+sunlightAt(coord,d.yy,slope,.00012);
     return .25*lit;
 #endif
 }

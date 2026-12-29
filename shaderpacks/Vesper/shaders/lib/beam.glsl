@@ -1,8 +1,13 @@
 #define VESPER_CLOUD_PROJECTION
 #include "/lib/clouds.glsl"
-vec3 sunlightAt(vec3 q,float bias){
+vec3 sunlightAt(vec3 receiver,vec2 offset,vec2 slope,float bias){
+    vec3 q=receiver+vec3(offset,0.);
     if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
     ivec2 pixel=ivec2(q.xy*vec2(textureSize(shadowtex0,0)));
+    // Compare against the receiver plane at the fetched texel centre, not
+    // the centre of the PCF kernel. Include the sub-texel rounding offset.
+    vec2 centre=(vec2(pixel)+.5)/vec2(textureSize(shadowtex0,0));
+    q.z+=dot(slope,centre-receiver.xy);
     float blocker=texelFetch(shadowtex1,pixel,0).r;
     if(blocker>=.999999 || blocker<q.z-bias)return vec3(0.);
     if(texelFetch(shadowtex0,pixel,0).r<q.z-bias){
