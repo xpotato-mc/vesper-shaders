@@ -2,14 +2,29 @@
 #define VESPER_WATER_GLSL
 
 // Three crossing wave trains. Only normals move, keeping water against shorelines.
-vec3 vesperWave(vec2 worldXZ, float time) {
+vec3 vesperWaveBands(vec2 worldXZ, float time, vec3 gain) {
     vec3 phase = vec3(dot(worldXZ, vec2(1.47, 0.73)),
                       dot(worldXZ, vec2(-2.25, 3.14)),
                       dot(worldXZ, vec2(5.36, 4.71))) - time * vec3(1.52, 2.43, 3.39);
-    vec3 slope = cos(phase);
+    vec3 slope = cos(phase)*gain;
     vec2 tilt = vec2(dot(slope, vec3(0.034, -0.017, 0.012)),
                      dot(slope, vec3(0.017,  0.024, 0.011)));
     return normalize(vec3(-tilt.x, 1.0, -tilt.y));
+}
+
+vec3 vesperWave(vec2 worldXZ, float time) {
+    return vesperWaveBands(worldXZ,time,vec3(1.));
+}
+
+// A grazing pixel can span a substantial fraction of a wavelength.
+// Suppress the short trains first, before they steer the reflection ray.
+// Use the geometric incidence so the waves do not modulate their own gain.
+vec3 vesperSurfaceWave(vec2 xz, float time, float incidence, float footprint) {
+    vec3 gain = mix(vec3(.24,.07,.02),vec3(1.),
+                    smoothstep(vec3(.015,.045,.075),vec3(.24,.32,.40),vec3(incidence)));
+    vec3 phaseSpan = footprint*vec3(1.642,3.863,7.136);
+    gain *= 1.-smoothstep(vec3(.65),vec3(3.14),phaseSpan);
+    return vesperWaveBands(xz,time,gain);
 }
 
 // Approximate distant sky radiance. Surface materials supply their own Fresnel weight.

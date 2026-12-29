@@ -35,6 +35,7 @@ jobs:
           python3 tests/sky_geometry.py
           python3 tests/sky_stability.py
           python3 tests/reflection_filter.py
+          python3 tests/wave_stability.py
           python3 tests/surface.py
           python3 tests/distributions.py
           unzip -t build/distributions/Vesper-Particles-*.zip

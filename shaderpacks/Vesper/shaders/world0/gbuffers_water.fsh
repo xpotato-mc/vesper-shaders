@@ -120,7 +120,8 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
     return mix(env,hit,w);
 }
 void main() {
-    vec3 face=cross(dFdx(relativePos),dFdy(relativePos));
+    vec3 dx=dFdx(relativePos), dy=dFdy(relativePos);
+    vec3 face=cross(dx,dy);
     vec3 light=texture(lightmap,lightUV).rgb;
     float d=length(relativePos);
     if(material!=10000){
@@ -138,7 +139,10 @@ void main() {
         vec3 tilt=vec3(0.);
         if(d<68.){
             if(side<1.){
-                vec3 top=vesperWave(world.xz,frameTimeCounter);
+                float footprint=sqrt(max(dot(dx.xz,dx.xz),dot(dy.xz,dy.xz)));
+                vec3 top=isEyeInWater==0
+                    ? vesperSurfaceWave(world.xz,frameTimeCounter,abs(dot(view,n)),footprint)
+                    : vesperWave(world.xz,frameTimeCounter);
                 tilt=vec3(top.x,0.,top.z);
             }
             if(side>0.){
