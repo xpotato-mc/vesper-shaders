@@ -12,18 +12,18 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 
 | ダウンロード | 主な効果 | 導入先 |
 |---|---|---|
-| [Vesper Shaders 0.3.1](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.1/Vesper-Shaders-v0.3.1-mc1.21.1.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
+| [Vesper Shaders 0.3.2](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.2/Vesper-Shaders-v0.3.2-mc1.21.1.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
 | [Vesper Particles 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.1.0/Vesper-Particles-v0.1.0-mc1.21.1.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
 | [Vesper Pacing 0.1.0-alpha.3](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0-alpha.3)（試験版） | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
 必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
 
-[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.1) · [画質設定と天体観測](docs/sky.md)
+[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.2) · [画質設定と天体観測](docs/sky.md)
 
 ### シェーダーの導入
 
 1. Minecraft 1.21.1 用の [Iris](https://irisshaders.dev/) と対応する Sodium を導入し、一度ゲームを起動します。
-2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`Vesper-Shaders-v0.3.1-mc1.21.1.zip` を展開せずに `shaderpacks` に入れます。
+2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`Vesper-Shaders-v0.3.2-mc1.21.1.zip` を展開せずに `shaderpacks` に入れます。
 3. 一覧から Vesper を選んで適用します。最初は「標準」で、水辺から空を見上げてみてください。雲と水面の波が動き、夕方になると両方が橙色に染まります。
 
 ### リソースパックの導入
@@ -126,7 +126,7 @@ Java 21 以上で、使用中のローダーに合う JAR を **1つだけ** `mo
 
 ![桜の枝の下から見上げた朱色の鳥居と、柱を映す水面](docs/images/red.jpg)
 
-水面を浅い角度で見ると映り込みが強まり、上からのぞくと水底が透けて見えます。夜は雲の厚さに応じて、水面に映る月や星も暗くなります。
+水面を浅い角度で見ると映り込みが強まり、上からのぞくと水底が透けて見えます。洞窟では、黒曜石の上を流れる浅い水にも青みと波の筋が見えます。夜は雲の厚さに応じて、水面に映る月や星も暗くなります。
 
 ゲーム内のスクリーンショットは専用ワールドで撮影しました。撮影時は 1920×1080、最高画質、洞窟の光の筋の強さ 1.25。日食は画角 4.5°、月食は 14° に撮影用カメラで拡大しました。掲載用に一部を縮小し、JPEG に変換しています。
 
