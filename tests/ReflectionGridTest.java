@@ -40,7 +40,7 @@ class ReflectionGridTest {
     #define VESPER_WATER_SSR
     uniform sampler2D colortex4, depthtex1;
     const mat4 gbufferProjection=mat4(1),gbufferProjectionInverse=mat4(1);
-    """+water.substring(water.indexOf("vec3 waterHit"),water.indexOf("void main()"))+"""
+    """+water.substring(water.indexOf("vec3 waterScene"),water.indexOf("void main()"))+"""
     layout(location=0)out vec4 result;
     void main(){result=vec4(waterTrace(vec3(0,0,.5),vec3(0,0,-1),vec3(.1,.2,.3)),1);}
     """);
@@ -79,19 +79,19 @@ class ReflectionGridTest {
     glUniform1i(glGetUniformLocation(grid,"showFire"),0);
     voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
     draw("front",1,1,1);
-    voxel(48,48,49,1);draw("wall",.06f,.06f,.06f);
+    voxel(48,48,49,1);draw("wall",0,0,0);
     voxel(48,48,49,16);draw("red glass",.9812f,.2198f,.1728f);
     voxel(48,48,50,13);draw("red then blue",.263f,.118f,.173f);
     voxel(48,48,49,0);voxel(48,48,50,0);draw("window",1,1,1);
     voxel(6,108,6,0x200000|48|(48<<7)|(47<<14));draw("behind face",1,1,1);
     glUniform1i(glGetUniformLocation(grid,"wall"),1);
-    draw("exterior wall",.06f,.06f,.06f);
+    draw("exterior wall",0,0,0);
     glUniform1i(glGetUniformLocation(grid,"wall"),0);
     voxel(6,108,6,0x200000|48|(50<<7)|(48<<14));draw("grazing",1,1,1);
     voxel(6,108,6,0x200000|48|(48<<7)|(51<<14));
     voxel(48,48,49,1);
     voxel(18,108,6,(0x200000|48|(48<<7)|(49<<14))^0x1fffff);
-    draw("second lamp before wall",.84f,.84f,.84f);
+    draw("second lamp before wall",.83f,.83f,.83f);
     voxel(18,108,6,0);
     voxel(6,108,6,0);
     voxel(48,48,49,0);
@@ -116,7 +116,7 @@ class ReflectionGridTest {
             float eye=8*i+delta;
             glUniform3f(camera,0,0,eye);
             double t=Math.clamp((Math.sqrt(.5+(eye-.5)*(eye-.5))-27)/8,0,1);
-            float f=(float)(.06+.94*t*t*(3-2*t));
+            float f=(float)(t*t*(3-2*t));
             draw("camera "+eye,f,f,f);
         }
         voxel(6,108,z/8,0);
@@ -143,7 +143,7 @@ class ReflectionGridTest {
     layout(location=0)out vec4 result;
     void main(){
         vec3 q=vec3(.3125,.3125,.5);
-        result=vec4(solarFlux(q,1.).r,solarFlux(q+vec3(.375,0,0),1.).r,solarFlux(q+vec3(1,0,0),1.).r,1.);
+        result=vec4(solarFlux(q,1.,0.).r,solarFlux(q+vec3(.375,0,0),1.,0.).r,solarFlux(q+vec3(1,0,0),1.,0.).r,1.);
     }
     """);
     glUniform1i(glGetUniformLocation(solar,"shadowtex0"),0);
@@ -188,6 +188,14 @@ class ReflectionGridTest {
         result=vec4(float(dim<.05),float(bright>.98),0,1);
     }
     """);
+    byte[] lattice=Files.readAllBytes(Path.of("shaderpacks/Vesper/shaders/lattice.bin"));
+    float[] noise=new float[64*64*4];
+    java.nio.ByteBuffer.wrap(lattice).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(noise);
+    glUniform1i(glGetUniformLocation(clouds,"vesperLattice"),3);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D,glGenTextures());
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,64,64,0,GL_RGBA,GL_FLOAT,noise);
     draw("clouds attenuate celestial radiance / clear sky passes",1,1,0);
     glfwTerminate();
  }

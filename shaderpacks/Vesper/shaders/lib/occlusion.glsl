@@ -82,7 +82,9 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
             total+=weight;
             if(facing>0.){
                 vec3 pass=transmission(start,lamp,dist);
-                sum+=weight*pass;
+                // Preserve the glass tint curve only for transmitted light.
+                // An opaque hit must contribute exactly zero.
+                if(any(greaterThan(pass,vec3(0.))))sum+=weight*mix(vec3(1.),pass,.94);
                 if(slot==2){
                     vec3 hue=(code&0x400000u)!=0u ? vec3(.16,.76,1.) : vec3(1.,.55,.18);
                     float wrap=.52+.48*clamp(facing/max(.01,dist),0.,1.);
@@ -93,5 +95,5 @@ vec3 lampFilter(vec3 p,vec3 n,bool solidWall,out vec3 fire){
     }
     }
     fire*=1.-smoothstep(27.,35.,edge);
-    return mix(vec3(1.),sum/max(total,1e-7),.94*strongest*(1.-smoothstep(27.,35.,edge)));
+    return mix(vec3(1.),sum/max(total,1e-7),strongest*(1.-smoothstep(27.,35.,edge)));
 }
