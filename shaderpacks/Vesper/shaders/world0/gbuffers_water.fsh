@@ -66,12 +66,13 @@ vec3 waterScene(vec2 hit, vec3 center, float distanceToHit, float ripple){
     if(max(max(a.a,b.a),max(c.a,d.a))>=-.99 || any(isnan(mean)) || any(isinf(mean)))return center;
     return mix(center,mean,.65*blur);
 }
-vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence){
+vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,bool cave){
     confidence=0.;
 #ifdef VESPER_WATER_SSR
     if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return env;
     float lo=0.;
     for(int i=1;i<=18;i++){
+        if(cave && i>7)break;
         float hi=.09*float(i*i)+.12*float(i);
         // March once per coarse step. Enter the dependent bisection loop
         // only after crossing the scene depth.
@@ -116,7 +117,7 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence){
 }
 vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
     float w;
-    vec3 hit=waterHit(start,dir,env,0.,w);
+    vec3 hit=waterHit(start,dir,env,0.,w,false);
     return mix(env,hit,w);
 }
 void main() {
@@ -164,18 +165,64 @@ void main() {
 #ifdef VESPER_FRESNEL
         fresnel=.045+.91*pow(1.-cosI,5.);
 #endif
+#ifdef VESPER_WATER
+        // Below ground, resolve nearby geometry without invoking the celestial sky.
+        // Keep this path independent of the expensive outdoor / underwater passes.
+        float shelter=(1.-smoothstep(.25,.58,lightUV.y))*(1.-smoothstep(12.,28.,d));
+        if(shelter>0. && isEyeInWater==0 && vesperImmersion<=.001){
+            vec2 flow=n.xz*sign(n.y);
+            float speed=length(flow);
+            vec2 axis=flow/max(.001,speed);
+            float strength=smoothstep(.012,.11,speed)*(1.-side);
+            float phase=dot(mod(world.xz,vec2(4096.)),axis)*9.-frameTimeCounter*5.;
+            float ripple=sin(phase)*strength;
+            vec3 waterN=normalize(normal+vec3(axis.x,0.,axis.y)*(.024*ripple));
+            vec3 reflected=reflect(view,waterN);
+            float glint=clamp(length(waterN-n)*16.,0.,1.);
+            vec3 env=light*vec3(.28,.36,.43)*(.48+.48*glint);
+#ifdef VESPER_WATER_SSR
+            vec3 start=(gbufferModelView*vec4(relativePos+n*.035,1.)).xyz;
+            float confidence;
+            vec3 nearby=waterHit(start,mat3(gbufferModelView)*reflected,env,glint,confidence,true);
+            env=mix(env,nearby,confidence);
+#endif
+            float crest=.5*(ripple+strength);
+            vec3 body=mix(vec3(.064,.355,.51),tint.rgb,.24)*light;
+            body+=shelter*light*vec3(.07,.18,.25)*(.34+.52*glint+.28*crest);
+            absorption+=shelter*(.095+.055*crest)*(1.-absorption);
+            float f=fresnel*shelter;
+            float a=f+(1.-f)*absorption;
+            vec3 rgb=f*env+(1.-f)*absorption*body;
+            // Refract only valid opaque pixels behind the water surface.
+            vec2 shift=(mat3(gbufferModelView)*(waterN-n)).xy;
+            vec2 q=screen+shift*min(.10,path*.18)*vec2(gbufferProjection[0][0],gbufferProjection[1][1]);
+            if(all(lessThan(abs(q-.5),vec2(.499))) && all(equal(textureSize(colortex4,0),textureSize(depthtex1,0)))){
+                float z=textureLod(depthtex1,q,0.).r;
+                vec4 src=textureLod(colortex4,q,0.);
+                if(src.a<-.99 && z<1. && z>gl_FragCoord.z && !any(isnan(src.rgb)) && !any(isinf(src.rgb))){
+                    float weight=(1.-a)*shelter*.55*smoothstep(.015,.16,path);
+                    rgb+=weight*src.rgb;
+                    a+=weight;
+                }
+            }
+            result=vec4(mix(rgb/a,fogColor,smoothstep(.72*far,far,d)),a);
+            return;
+        }
+#endif
         float reflection=0.;
         vec3 sky=vec3(0.);
+        vec3 skyRay=ray;
+        float skyWeight=0.,exitWeight=0.;
 #ifdef VESPER_WATER
         float openSky=smoothstep(.58,.97,lightUV.y);
         reflection=fresnel*openSky;
         if(reflection>.001 && isEyeInWater==0){
             vec3 p=(gbufferModelView*vec4(relativePos+n*.035,1.)).xyz;
             float confidence;
-            vec3 scene=waterHit(p,mat3(gbufferModelView)*ray,vec3(0.),clamp(length(normal-n)*24.,0.,1.),confidence);
+            vec3 scene=waterHit(p,mat3(gbufferModelView)*ray,vec3(0.),clamp(length(normal-n)*24.,0.,1.),confidence,false);
             if(confidence<1.){
 #ifdef VESPER_SKY
-                sky=waterSky(ray,sun,world);
+                skyWeight=1.-confidence;
 #else
                 sky=vesperReflection(view,normal,sun,rainStrength)*smoothstep(-.28,.08,ray.y);
 #endif
@@ -214,7 +261,9 @@ void main() {
                     }
                 }
                 if(valid<1.){
-                    vec3 outside=mix(body,waterSky(exitRay,sun,world),openSky);
+                    vec3 outside=body*(1.-openSky);
+                    skyRay=exitRay;
+                    exitWeight=(1.-valid)*openSky;
                     through=mix(outside,through,valid);
                 }
                 float cosT=clamp(-dot(exitRay,normal),0.,1.);
@@ -224,8 +273,18 @@ void main() {
             innerAlpha=1.;
         }
 #endif
+        // A surface seen from above uses reflected sky; the underside
+        // uses the exit ray. Share one sky evaluation across both paths.
+        float aboveWeight=skyWeight*reflection*(1.-inside);
+        float transmitted=exitWeight*(1.-internal)*inside;
+        float skyMix=aboveWeight+transmitted;
+        vec3 combined=mix(premul,inner*innerAlpha,inside);
+        if(skyMix>0.){
+            if(aboveWeight>0. && transmitted>0.)skyRay=normalize(ray*aboveWeight+skyRay*transmitted);
+            combined+=skyMix*waterSky(skyRay,sun,world);
+        }
         result.a=mix(alpha,innerAlpha,inside);
-        result.rgb=mix(premul,inner*innerAlpha,inside)/max(result.a,.001);
+        result.rgb=combined/max(result.a,.001);
     }
     result.rgb=mix(result.rgb,fogColor,smoothstep(.72*far,far,d));
 }
