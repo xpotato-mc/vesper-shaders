@@ -35,6 +35,21 @@ float vesperCloudBody(vec2 p) {
 #endif
 #ifndef VESPER_CLOUD_PROJECTION
 #if VESPER_CLOUD_STEPS > 0
+// Eight world-space bearings, E SE S SW W NW N NE. Absent bridge = all zero.
+uniform vec4 vesperHorizon0;
+uniform vec4 vesperHorizon1;
+uniform vec4 vesperHorizon2;
+uniform vec4 vesperHorizon3;
+vec2 vesperFront(vec3 ray) {
+    vec2 d = ray.xz * inversesqrt(max(dot(ray.xz,ray.xz),.0001));
+    vec4 axes = vec4(d.x, (d.x+d.y)*.70710678, d.y, (d.y-d.x)*.70710678);
+    vec4 a=max(axes,vec4(0.)), b=max(-axes,vec4(0.));
+    a*=a; b*=b; a*=a; b*=b; a*=a; b*=b;
+    float weight = (1.-smoothstep(.32,.85,ray.y))/max(.001,dot(a+b,vec4(1.)));
+    return vec2(dot(a,vesperHorizon0)+dot(b,vesperHorizon1),
+                dot(a,vesperHorizon2)+dot(b,vesperHorizon3))*weight;
+}
+
 // Integrate a bounded cloud slab front to back. A second, coarser sample
 // toward the sun estimates how much light reaches each billow.
 vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
@@ -44,6 +59,7 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
     const float depth = 46.0;
     float low = max(0.0, (camera.y - bottom) / depth);
     if (low >= 1.0) return sky;
+    vec2 front=vesperFront(ray)*(1.-smoothstep(.0,.7,rain));
     float day = smoothstep(-0.14, 0.16, sun.y) * sqrt(max(0.0, 1.0-eclipse));
     float dusk = exp2(-30.0*sun.y*sun.y) * (1.0-eclipse);
     float glow = pow(max(dot(ray, sun), 0.0), 14.0);
@@ -56,6 +72,8 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
     direct = mix(direct, mix(vec3(.022,.026,.032), vec3(.36,.37,.38), day), deck);
     shade *= 1.0 - 0.34 * rain;
     direct *= (1.0 + 0.55 * glow) * (1.0 - 0.67 * rain);
+    shade *= 1.-.22*front.y;
+    direct *= 1.-.52*front.y;
     vec2 drift = vec2(64.0, -64.0) * (time / 3600.0);
     vec2 origin = mod(camera.xz,8192.0) / 128.0 - drift;
     vec2 slope = ray.xz / (128.0 * ray.y);
@@ -70,7 +88,7 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
         vec2 p = origin + (bottom + sampleHeight*depth - camera.y)*slope;
         float profile = 0.24 * (h-0.34)*(h-0.34) + 0.12 * smoothstep(0.68,1.0,h);
         float body = vesperCloudBody(p);
-        float edge = body - profile + 0.24*rain - 0.49;
+        float edge = body - profile + 0.24*rain + .13*front.x + .07*front.y - 0.49;
         if (edge < -0.10) continue;
         edge += 0.125 * (vesperCloudNoise(11.0*p + h*2.0)-0.5);
 #if VESPER_CLOUD_STEPS >= 5
@@ -86,7 +104,15 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
         if (transmission<0.015) break;
     }
     float haze = smoothstep(0.055,0.30,ray.y);
-    return mix(sky, light + sky * transmission, haze);
+    vec3 result=mix(sky, light + sky * transmission, haze);
+    if(front.y>.001) {
+        // Fading rain curtains below the distant deck, shared with water reflections.
+        vec2 bearing=ray.xz*inversesqrt(max(dot(ray.xz,ray.xz),.0001));
+        float bands=vesperCloudNoise(22.*bearing+origin);
+        float veil=front.y*smoothstep(.055,.14,ray.y)*(1.-smoothstep(.20,.48,ray.y));
+        result=mix(result,mix(vec3(.045,.055,.085),vec3(.39,.44,.52),day),veil*(.32+.28*bands));
+    }
+    return result;
 }
 #endif
 #endif
