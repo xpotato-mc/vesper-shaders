@@ -106,21 +106,27 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
     }
     float haze = smoothstep(0.055,0.30,ray.y);
     vec3 result=mix(sky, light + sky * transmission, haze);
-    if(front.y>.001 && ray.y<.39 && camera.y<bottom) {
-        // Use a continuous direction vector so the rain shafts cross sector boundaries.
-        // All scales wrap with the cloud field; no screen-space noise in reflections.
-        vec2 bearing=ray.xz*inversesqrt(dot(ray.xz,ray.xz));
-        vec2 slant=bearing+vec2(.085,-.055)*ray.y;
-        float mass=vesperCloudNoise(9.*slant+origin);
-        float bands=vesperCloudNoise(39.*slant+origin*4.);
-        float streaks=vesperCloudNoise(143.*slant+origin*16.);
-        float shaft=smoothstep(.28,.72,.56*mass+.32*bands+.12*streaks);
-        float top=.16+.095*mass+.03*bands;
-        float veil=(1.-smoothstep(top-.095,top+.095,ray.y))*smoothstep(.035,.085,ray.y);
-        veil*=1.-.72*transmission*smoothstep(.12,.25,ray.y);
-        veil*=smoothstep(.035,.84,front.y)*(1.-smoothstep(bottom-48.,bottom,camera.y));
-        vec3 mist=mix(vec3(.036,.046,.068),vec3(.30,.36,.44),day);
-        result=mix(result,mist,veil*(.13+.45*shaft+.06*streaks));
+    if(front.y>.035 && ray.y<.4 && camera.y<bottom) {
+        // Integrate a few broad, overlapping rain cells below the cloud base.
+        // Sample the same drifting field as the clouds at different depths.
+        vec2 bearing=normalize(ray.xz);
+        float height=bottom-camera.y;
+        float reach=clamp(height/128.,.65,2.);
+        float density=0.;
+        float slopeY=ray.y/length(ray.xz);
+        for(int i=0;i<4;++i) {
+            float range=2.55+float(i)*.92;
+            float fall=1.-slopeY*range;
+            vec2 cell=origin+bearing*(range*reach)+vec2(.23,-.18)*fall;
+            float body=vesperCloudNoise(cell);
+            float column=smoothstep(-.20,.16,fall);
+            density+=column*smoothstep(.415,.82,body);
+        }
+        float strength=smoothstep(.035,.84,front.y)*(1.-smoothstep(bottom-48.,bottom,camera.y));
+        float depthFade=smoothstep(.035,.135,ray.y)*(1.-smoothstep(.30,.4,ray.y));
+        float opacity=(1.-exp2(-.93*density))*strength*depthFade;
+        vec3 mist=mix(vec3(.036,.046,.068),vec3(.27,.34,.44),day);
+        result=mix(result,mix(mist,sky,.14),opacity);
     }
     return result;
 }

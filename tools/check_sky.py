@@ -259,6 +259,12 @@ def render(program, directory, width, height):
             delta=[a-b for a,b in zip(baseline['day'][row*55:row*95],pixels.raw[row*55:row*95])]
             if max(delta)<20:
                 raise RuntimeError('Distant rain missing below cloud deck')
+            # Average vertically to isolate persistent narrow stripes from cloud detail.
+            columns=[sum(pixels.raw[y*row+3*x] for y in range(70,90))/20
+                     for x in range(280,750)]
+            ripple=sum(abs(a-b) for a,b in zip(columns,columns[4:]))/(len(columns)-4)
+            if ripple>1.4:
+                raise RuntimeError(f'Excessive vertical rain banding: {ripple:.2f}')
         write_png(directory / (name + '.png'), width, height, pixels.raw)
     use(0)
     print(f"Saved {len(cases)} synthetic camera views to {directory}")
