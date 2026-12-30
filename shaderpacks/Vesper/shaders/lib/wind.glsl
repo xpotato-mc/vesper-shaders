@@ -36,6 +36,25 @@ vec3 hanging(vec3 p){
     if(moveLine(p,vesperAnchor7,vesperTilt7.xy))return p;
     return p;
 }
+// Metres. Keep time independent of changing wind speed to avoid phase jumps.
+vec2 plantWind(vec3 w,float t,vec2 flow,bool leaves) {
+    float speed=length(flow);
+    vec2 downwind=flow/max(speed,.1);
+    vec2 crosswind=vec2(-downwind.y,downwind.x);
+    float bend=speed/(speed+6.);
+    float wave=sin(dot(w.xz,vec2(.42,.23))-t*1.85);
+    float ripple=sin(w.z*.87+w.y*.44-t*3.1);
+    float flutter=sin(dot(w,vec3(1.7,1.2,-.9))-t*5.4);
+    float swing=.68*wave+.32*ripple;
+    float lateral=cos(w.x*.83-t*2.4);
+    if(leaves) {
+        swing=.42*wave+.29*ripple+.29*flutter;
+        lateral=.55*lateral+.45*flutter;
+    }
+    return bend*(leaves ? .083 : .185)*
+        (downwind*(.86+.81*swing)+crosswind*(.29*lateral));
+}
+
 vec3 sway(vec3 pos) {
     int id=int(mc_Entity.x);
     if(id==10010 || id==10011 || id==10013)return hanging(pos);
@@ -47,6 +66,7 @@ vec3 sway(vec3 pos) {
     float gust=sin(dot(w.xz,vec2(.42,.23))-t*1.85)+.37*sin(w.z*.87+w.y*.44-t*3.1);
     vec2 base=vec2(gust,.28*gust+.25*cos(w.x*.83-t*2.4))*weight*(.048+.057*rainStrength);
     vec2 flow=vesperAmbienceWind.xy;
-    pos.xz+=mix(base,flow*min(.011,.12/max(.1,length(flow)))*weight*(.75+.25*gust),vesperAmbienceWind.z);
+    vec2 linked=plantWind(w,t,flow,id==10004)*(id==10004 ? 1. : weight);
+    pos.xz+=mix(base,linked,vesperAmbienceWind.z);
     return pos;
 }

@@ -36,7 +36,7 @@ vec3 openSkyFlux(vec3 q){
     vec3 filterRGB=texelFetch(shadowcolor0,pixel,0).rgb;
     return filterRGB.r>.05 ? filterRGB : vec3(1.);
 }
-vec3 solarFlux(vec3 q,float shade,float openAir){
+vec3 solarFlux(vec3 q,float support,float openAir){
     if(any(greaterThan(abs(q-.5),vec3(.499))))return vec3(0.);
     ivec2 size=textureSize(shadowtex1,0);
     ivec2 pixel=ivec2(q.xy*vec2(size));
@@ -48,7 +48,7 @@ vec3 solarFlux(vec3 q,float shade,float openAir){
     // cast a shadow. The nearer opaque blocker test above still applies.
     float confidence=mix(d>=.999999 ? 0. : skyEvidence(caster.a),1.,openAir);
     if(confidence<=0.)return vec3(0.);
-    if(shade>.1){
+    if(support>.1){
         if(any(lessThan(pixel,ivec2(1))) || any(greaterThanEqual(pixel,size-1)))return vec3(0.);
         float horizontal=supportedDepth(pixel+ivec2(1,0),q.z)+supportedDepth(pixel-ivec2(1,0),q.z);
         if(horizontal==0.)return vec3(0.);

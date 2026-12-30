@@ -87,7 +87,7 @@ void main(){
         vec3 q=shadowCoord(pos);
         if(length(pos)<shadowDistance && all(lessThan(abs(q-.5),vec3(.498)))){
             lit=filteredShadow(pos,n);
-            if(any(greaterThan(lit,vec3(0.))))lit=lit*cloudLight(pos,sun)*skyEvidence(lm.y);
+            if(any(greaterThan(lit,vec3(0.))))lit=lit*cloudLight(pos,sun)*smoothstep(.15,.55,lm.y);
             lit*=mix(1.,skyWeight,smoothstep(.76,1.,length(pos)/shadowDistance));
         }
     }else lit=vec3(0.);
