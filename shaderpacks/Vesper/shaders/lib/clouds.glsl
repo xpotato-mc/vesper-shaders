@@ -54,12 +54,13 @@ vec2 vesperFront(vec3 ray) {
 // toward the sun estimates how much light reaches each billow.
 vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
                   vec3 camera, float time, float rain) {
-    if(ray.y<=.055)return sky;
+    if(ray.y<=.035)return sky;
     const float bottom = 192.0;
     const float depth = 46.0;
     float low = max(0.0, (camera.y - bottom) / depth);
     if (low >= 1.0) return sky;
     vec2 front=vesperFront(ray)*(1.-smoothstep(.0,.7,rain));
+    if(ray.y<=.055 && front.y<=.001)return sky;
     float day = smoothstep(-0.14, 0.16, sun.y) * sqrt(max(0.0, 1.0-eclipse));
     float dusk = exp2(-30.0*sun.y*sun.y) * (1.0-eclipse);
     float glow = pow(max(dot(ray, sun), 0.0), 14.0);
@@ -105,12 +106,21 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
     }
     float haze = smoothstep(0.055,0.30,ray.y);
     vec3 result=mix(sky, light + sky * transmission, haze);
-    if(front.y>.001) {
-        // Fading rain curtains below the distant deck, shared with water reflections.
-        vec2 bearing=ray.xz*inversesqrt(max(dot(ray.xz,ray.xz),.0001));
-        float bands=vesperCloudNoise(22.*bearing+origin);
-        float veil=front.y*smoothstep(.055,.14,ray.y)*(1.-smoothstep(.20,.48,ray.y));
-        result=mix(result,mix(vec3(.045,.055,.085),vec3(.39,.44,.52),day),veil*(.32+.28*bands));
+    if(front.y>.001 && ray.y<.39 && camera.y<bottom) {
+        // Use a continuous direction vector so the rain shafts cross sector boundaries.
+        // All scales wrap with the cloud field; no screen-space noise in reflections.
+        vec2 bearing=ray.xz*inversesqrt(dot(ray.xz,ray.xz));
+        vec2 slant=bearing+vec2(.085,-.055)*ray.y;
+        float mass=vesperCloudNoise(9.*slant+origin);
+        float bands=vesperCloudNoise(39.*slant+origin*4.);
+        float streaks=vesperCloudNoise(143.*slant+origin*16.);
+        float shaft=smoothstep(.28,.72,.56*mass+.32*bands+.12*streaks);
+        float top=.16+.095*mass+.03*bands;
+        float veil=(1.-smoothstep(top-.095,top+.095,ray.y))*smoothstep(.035,.085,ray.y);
+        veil*=1.-.72*transmission*smoothstep(.12,.25,ray.y);
+        veil*=smoothstep(.035,.84,front.y)*(1.-smoothstep(bottom-48.,bottom,camera.y));
+        vec3 mist=mix(vec3(.036,.046,.068),vec3(.30,.36,.44),day);
+        result=mix(result,mist,veil*(.13+.45*shaft+.06*streaks));
     }
     return result;
 }

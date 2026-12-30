@@ -6,7 +6,7 @@
 
 Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。同じ建物でも、灯りのついた部屋には家具が浮かび、隣の空き部屋は暗いまま。雨の夜には、色ガラス越しの灯りが運河の水面を染めます。
 
-開発版 0.3.6-dev.4 では、NeoForge 版の [Weather 0.1.5-dev.5](https://github.com/xpotato-mc/principia-weather/releases/tag/v0.1.5-dev.5) と [Ambience 0.2.1-dev.7](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1-dev.7) を併用すると、地平線近くの雲の厚みと遠くの降水の幕が方角ごとに変化します。雲の描画を有効にしてください。地上の降水は従来どおりです。連携MODがない環境では通常の空を描画します。
+開発版 0.3.6-dev.5 では、NeoForge 版の [Weather 0.1.5-dev.6](https://github.com/xpotato-mc/principia-weather/releases/tag/v0.1.5-dev.6) と [Ambience 0.2.1-dev.7](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1-dev.7) を併用すると、地平線近くの雲の厚みと雲の下に伸びる雨脚の濃淡が方角ごとに変化します。雲の描画を有効にしてください。地上の降水は従来どおりです。連携MODがない環境では通常の空を描画します。
 
 [開発ロードマップと天体の観測手順](ROADMAP.md)
 

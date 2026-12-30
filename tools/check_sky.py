@@ -211,7 +211,13 @@ def render(program, directory, width, height):
         ('solar', 4, 6000, 90, 90, 0, (.32, .37, .42)),
         ('lunar', 40, 18000, 90, -90, 0, (.05, .06, .11)),
     ]
+    cases += [('front', *cases[0][1:]), ('local_rain', *cases[5][1:])]
+    baseline={}
     for name, day, ticks, pitch, elevation, rain, fog in cases:
+        if name in ('front','local_rain'):
+            uniform=gl('Uniform4f',None,c_int,c_float,c_float,c_float,c_float)
+            uniform(location('vesperHorizon0'), .8,.45,0,0)
+            uniform(location('vesperHorizon2'), .8,.45,0,0)
         # Zoom for the eclipse checks, keep a 70 degree field for ordinary views.
         fov = 2 if name in ('solar', 'lunar') else 70
         scale = math.tan(math.radians(fov * .5))
@@ -243,6 +249,16 @@ def render(program, directory, width, height):
             rgb = pixels.raw
             if max(b - r for r, b in zip(rgb[0::3], rgb[2::3])) > 18:
                 raise RuntimeError(f"{name} exposed blue sky or blue cloud shading")
+        if name in ('day','rain'):
+            baseline[name]=pixels.raw
+        if name=='local_rain' and pixels.raw!=baseline['rain']:
+            raise RuntimeError('Distant curtain visible in local rain')
+        if name=='front':
+            # Lower sky, looking east. Check the curtain below the bulk of the clouds.
+            row=3*width
+            delta=[a-b for a,b in zip(baseline['day'][row*55:row*95],pixels.raw[row*55:row*95])]
+            if max(delta)<20:
+                raise RuntimeError('Distant rain missing below cloud deck')
         write_png(directory / (name + '.png'), width, height, pixels.raw)
     use(0)
     print(f"Saved {len(cases)} synthetic camera views to {directory}")
