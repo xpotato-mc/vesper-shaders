@@ -7,8 +7,7 @@
 const int RGBA16F = 34842; // GL_RGBA16F
 #endif
 const int colortex0Format = RGBA16F;
-uniform sampler2D colortex0, depthtex0, depthtex1;
-uniform mat4 gbufferProjection;
+uniform sampler2D colortex0, depthtex0;
 uniform mat4 gbufferProjectionInverse, gbufferModelViewInverse;
 uniform vec3 sunPosition;
 uniform float rainStrength;
@@ -27,24 +26,6 @@ const int colortex5Format = RGBA16F;
 uniform sampler2D colortex5;
 #endif
 layout(location=0) out vec4 color;
-// Check a point beyond the visible rock, along the sunward path from
-// the middle of the shaft. Opaque depth only, so glass does not seal a gap.
-float ridgeVisibility(vec3 viewRay,vec3 viewSun,float hit) {
-    float facing=smoothstep(.72,.98,dot(viewRay,viewSun));
-    if(facing<=0.)return 1.;
-    vec3 probe=hit*(.5*viewRay+.72*viewSun);
-    vec4 clip=gbufferProjection*vec4(probe,1.);
-    if(clip.w<=0.)return 1.;
-    vec2 at=.5+.5*clip.xy/clip.w;
-    vec2 border=min(at,1.-at);
-    float edge=smoothstep(0.,.035,min(border.x,border.y));
-    if(edge<=0.)return 1.;
-    float z=textureLod(depthtex1,at,0.).r;
-    if(z>=.999999)return 1.;
-    vec4 surface=gbufferProjectionInverse*vec4(vec3(at,z)*2.-1.,1.);
-    float gap=-probe.z+surface.z/max(surface.w,1.e-6);
-    return 1.-facing*edge*smoothstep(.02,.14,gap/max(hit,.01));
-}
 
 void main(){
 #ifdef VESPER_SHAFT_PREFILTER
@@ -151,6 +132,8 @@ void main(){
     }else for(int i=0;i<count;i++){
         float t=float(i)+jitter;
         vec3 q=start+t*stride;
+        // Occlude each segment in light space. A displaced screen-depth
+        // lookup would project an unrelated silhouette onto the entire ray.
         vec3 flux=solarFlux(q,support,openAir);
         if(!any(greaterThan(flux,vec3(0.))))continue;
         flux*=cloudLight(origin+ray*(t*stepSize),sun);
@@ -160,13 +143,6 @@ void main(){
     }
     float mean=dot(sum,vec3(.21,.72,.07))/float(count);
     if(mean<.00001)return;
-    if(depth<.999999){
-        float visibility=ridgeVisibility(normalize(eye.xyz),normalize(sunPosition),hitDistance);
-        if(visibility<=.001)return;
-        sum*=visibility;
-        mean*=visibility;
-        meanSquare*=visibility*visibility;
-    }
     float contrast=clamp(4.*(meanSquare/float(count)-mean*mean),0.,1.);
     float phase=.21+.79*pow(max(dot(ray,sun),0.),5.);
     float day=smoothstep(.025,.14,sun.y)*(1.-rainStrength)*(1.-immersion);

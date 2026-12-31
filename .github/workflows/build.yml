@@ -42,6 +42,7 @@ jobs:
           python3 tests/sky_geometry.py
           python3 tests/shadow_plane.py
           python3 tests/foliage_ridge.py
+          python3 tests/shaft_visibility.py
           python3 tests/sky_stability.py
           python3 tests/reflection_filter.py
           python3 tests/wave_stability.py

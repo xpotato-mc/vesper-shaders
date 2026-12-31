@@ -47,27 +47,24 @@ with context(width,1):
         print('20s peak-to-peak cm, grass and leaves:',spans)
         assert max(root)==max(calm)==0
         assert 6<spans[0]<11 and 2.4<spans[1]<5
-    shaft=(ROOT/'lib/shafts.glsl').read_text()
     beam=(ROOT/'lib/beam.glsl').read_text()
     fs="""#version 330 compatibility
-uniform sampler2D depthtex1,shadowtex0,shadowtex1,shadowcolor0;
-const mat4 gbufferProjection=mat4(1,0,0,0, 0,1,0,0, 0,0,-1,-1, 0,0,-2,0);
-mat4 gbufferProjectionInverse=inverse(gbufferProjection);
+uniform sampler2D shadowtex0,shadowtex1,shadowcolor0;
 out vec4 result;
-"""+shaft[shaft.index('float ridgeVisibility'):shaft.index('void main()')]+beam[beam.index('float skyEvidence'):beam.index('float cloudLight')]+"""
+"""+beam[beam.index('float skyEvidence'):beam.index('float cloudLight')]+"""
 void main(){
-    vec3 dir=vec3(0.,0.,-1.);
-    result=vec4(ridgeVisibility(dir,dir,10.),ridgeVisibility(dir,vec3(0.,1.,0.),10.),
-                solarFlux(vec3(.5),1.,0.).r,1.);
+    result=vec4(solarFlux(vec3(.5),1.,0.).r,openSkyFlux(vec3(.5)).r,
+                solarFlux(vec3(.5),0.,0.).r,1.);
 }
 """
     with linked(vs,fs) as p:
         gl('TexParameteri',None,c_uint,c_uint,c_int)(0x0DE1,0x2801,0x2600)
-        for depth,expected in [([.9]*9,(0,255,255)),([1.]*9,(255,255,0)),
-                               ([.3]*4+[.9]+[.3]*4,(0,255,0))]:
+        for depth,expected in [([.9]*9,(255,255,255)),([1.]*9,(0,255,0)),
+                               ([.3]*9,(0,0,0)),
+                               ([.3]*4+[.9]+[.3]*4,(0,255,255))]:
             values=(c_float*9)(*depth)
             gl('TexImage2D',None,c_uint,c_int,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(
                 0x0DE1,0,0x822E,3,3,0,0x1903,0x1406,values)
             got=tuple(channel[0] for channel in draw(p)[:3])
             assert got==expected,(got,expected)
-        print('Opaque ridge, side light, open sky and isolated shadow gap passed')
+        print('Opaque solar blocker, lit terrain, open sky and isolated shadow gap passed')
