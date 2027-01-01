@@ -460,3 +460,32 @@ with context(6,1),linked(vs,shoreProbe) as program:
     assert list(data.raw[::4])==[255]*3+[0]*3,list(data.raw)
     assert min(data.raw[1:12:4])==255 and data.raw[10]>data.raw[2]>0,list(data.raw)
     print('Occluded post, bank, bed, clear ray and cache boundaries passed')
+
+# Half-resolution submerged shafts may only cross a depth-continuous footprint.
+# Blue taps are behind a foreground edge. A complete mismatch must retrace.
+field=(ROOT/'lib/shafts.glsl').read_text().split('bool waterField(',1)[1].split('#endif',1)[0]
+fieldProbe="""#version 330 compatibility
+#define textureSize(t,l) ivec2(2)
+#define texelFetch(t,q,l) fieldTap(q)
+vec4 fieldTap(ivec2 cell){
+    int mode=int(gl_FragCoord.x);
+    if(mode==1 || (mode==0 && cell.x==1))return vec4(0.,0.,1.,12.);
+    return vec4(1.,float(cell.y),0.,2.);
+}
+bool waterField("""+field+"""
+layout(location=0) out vec4 result;
+void main(){
+    vec3 flux;
+    bool ok=waterField(vec2(.5),2.,flux);
+    result=vec4(flux,float(ok));
+}
+"""
+with context(3,1),linked(vs,fieldProbe) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(12)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,3,1,0x1908,0x1401,data)
+    assert list(data.raw[3::4])==[255,0,255],list(data.raw)
+    for i in (0,8):
+        assert data.raw[i]==255 and 126<=data.raw[i+1]<=129 and data.raw[i+2]==0
+    print('Underwater shaft interpolation, edge rejection and retrace passed')

@@ -19,7 +19,7 @@ void main(){
     float y=(gl_FragCoord.y-8.)/8.*(12./128.);
     vec3 n=TEST_NORMAL;
     vec3 p=vec3(x,y,-dot(n.xy,vec2(x,y))/n.z);
-    color=vec4(filteredShadow(p,n),1.);
+    color=vec4(filteredShadow(shadowCoord(p),n),1.);
 }
 """
 
