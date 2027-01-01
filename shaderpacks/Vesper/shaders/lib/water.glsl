@@ -11,6 +11,23 @@ vec3 vesperThrough(vec3 bottom,vec3 scatter,float path){
     return bottom*transmission+scatter*(1.-transmission);
 }
 
+// Unpolarized reflectance for a ray leaving water. Integrate over a
+// small angular interval to soften subpixel transitions at the critical angle.
+float waterInternal(float cosine){
+    float c=clamp(cosine,0.,1.);
+    float eta=1.333;
+    float k=1.-eta*eta*(1.-c*c);
+    if(k<=0.)return 1.;
+    float t=sqrt(k);
+    vec2 a=vec2(eta*c,c);
+    vec2 b=vec2(t,eta*t);
+    vec2 r=(a-b)/(a+b);
+    return dot(r,r)*.5;
+}
+float filteredInternal(float cosine,float width){
+    return .5*waterInternal(cosine)+.25*(waterInternal(cosine-width)+waterInternal(cosine+width));
+}
+
 // Short waves perturb only the normal.
 vec3 vesperWaveBands(vec2 worldXZ, float time, vec3 gain) {
     vec3 phase = vec3(dot(worldXZ, vec2(1.47, 0.73)),

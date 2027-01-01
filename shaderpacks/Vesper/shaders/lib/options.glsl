@@ -16,6 +16,8 @@
 #define VESPER_FRESNEL
 //#define VESPER_WATER_SSR
 #define VESPER_CAUSTICS
+#define VESPER_SUBRAYS
+#define VESPER_MOTES
 #define VESPER_AO
 //#define VESPER_GI
 #define VESPER_SAMPLES 6 // [4 6 8 12 16]

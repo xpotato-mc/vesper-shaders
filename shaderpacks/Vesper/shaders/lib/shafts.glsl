@@ -19,6 +19,10 @@ uniform vec3 cameraPosition;
 uniform sampler2D shadowtex0, shadowcolor0;
 #include "/lib/beam.glsl"
 #include "/lib/immersion.glsl"
+#ifndef VESPER_SHAFT_PREFILTER
+#include "/lib/hydrolight.glsl"
+#include "/lib/submerged.glsl"
+#endif
 in vec2 uv;
 
 #ifdef VESPER_SHAFT_PREFILTER
@@ -49,7 +53,22 @@ void main(){
         float sky=clamp(float(eyeBrightnessSmooth.y)/240.0,0.0,1.0);
         float up=smoothstep(-.45,1.0,dir.y);
         color.rgb=immersedScene(color.rgb,d,up,dot(dir,lightDir),daylight,sky,immersion);
-        if(isEyeInWater==1) return;
+        if(isEyeInWater==1){
+            vec3 eye=gbufferModelViewInverse[3].xyz;
+#ifdef VESPER_WATER_DEPTH
+            float depth=surfaceDepth(eye);
+            if(depth>0.)color.rgb*=depthTint(depth,immersion);
+#endif
+#ifdef VESPER_SUBRAYS
+            color.rgb+=immersion*submergedLight(eye,dir,d,lightDir,sky);
+#endif
+#ifdef VESPER_MOTES
+            float light=max(daylight*sky,float(eyeBrightnessSmooth.x)/300.);
+            if(light>.025 && d>.25)
+                color.rgb+=vec3(.25,.36,.38)*immersion*light*suspendedMatter(cameraPosition+eye,dir,d,frameTimeCounter);
+#endif
+            return;
+        }
     }
 #endif
 #ifdef VESPER_SHAFTS

@@ -12,3 +12,9 @@ vec3 immersedScene(vec3 scene,float d,float up,float towardSun,float daylight,fl
     wet+=.13*access*wet*(1.-clamp(wet,0.,1.))*(1.-smoothstep(5.,32.,d));
     return mix(scene,wet,clamp(immersion,0.,1.));
 }
+
+// Attenuate reds preferentially only below the shallow entry zone.
+vec3 depthTint(float depth,float immersion){
+    float deep=smoothstep(2.,27.,depth);
+    return mix(vec3(1.),vec3(.40,.77,.98),deep*immersion);
+}

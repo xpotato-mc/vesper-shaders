@@ -86,3 +86,5 @@ option.VESPER_WHITECAPS=風による白波
 option.VESPER_GLITTER=太陽のきらめき
 option.VESPER_WATER_DEPTH=水深による水の色
 option.VESPER_BACKLIGHT=逆光時の露出調整
+option.VESPER_SUBRAYS=水中の光芒
+option.VESPER_MOTES=水中の浮遊微粒子

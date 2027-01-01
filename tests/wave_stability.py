@@ -220,3 +220,72 @@ with context(2,1),linked(vs,fixture) as program:
     gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,2,1,0x1908,0x1401,data)
     assert 225<data.raw[0]<229 and min(data.raw[1:])==255, list(data.raw)
     print('Visible and hidden sun metering, thin and dense clouds and eclipse passed')
+
+# Sample the actual interface and submerged optics at multiple angles.
+from check_sky import expand
+sub = expand((ROOT/'lib/submerged.glsl').read_text())
+probe = '#version 330 compatibility\n'+water+(ROOT/'lib/immersion.glsl').read_text()+sub+"""
+layout(location=0) out vec4 result;
+void main(){
+    float cosine=(floor(gl_FragCoord.x)+.5)/512.;
+    float f=filteredInternal(cosine,.005);
+    vec3 tint=depthTint(20.,1.);
+    bool deep=tint.r<tint.g && tint.g<tint.b && depthTint(2.,1.).r==1.;
+    vec2 xy=(gl_FragCoord.xy-256.)/256.;
+    vec3 ray=normalize(vec3(xy,1.));
+    float a=suspendedMatter(vec3(.4,1.,.8),ray,4.,.5);
+    float b=suspendedMatter(vec3(.4,1.,.8),ray,.1,.5);
+    result=vec4(f,a,b,deep);
+}
+"""
+with context(512,512),linked(vs,probe) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(512*512*4)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,512,512,0x1908,0x1401,data)
+    response=data.raw[:2048:4]
+    assert 4<=response[-1]<=6 and response[330]==255
+    assert all(x>=y for x,y in zip(response,response[1:]))
+    assert min(data.raw[3::4])==255 and max(data.raw[2::4])==0
+    visible=sum(v>8 for v in data.raw[1::4])
+    assert 0<visible<512*512*.005, visible
+    print('Snell window, depth tint and suspended matter pixels:',visible)
+
+# Directional depth sampled through water, solid roof, glass and no interface.
+hydro=(ROOT/'lib/hydrolight.glsl').read_text().split('float surfaceDepth',1)[1].rsplit('#endif',1)[0]
+fixture='#version 330 compatibility\n'+water+"""
+#define VESPER_SHADOWS
+#define VESPER_SHAFTS
+#define VESPER_SHAFT_STEPS 6
+const int shadowtex0=0,shadowtex1=1,shadowcolor0=2;
+const mat4 shadowModelView=mat4(0.,0.,1.,0., 0.,0.,1.,0., 1.,0.,0.,0., 0.,0.,0.,1.);
+const mat4 shadowProjection=mat4(.1);
+const vec3 cameraPosition=vec3(0.);
+const float frameTimeCounter=1.,rainStrength=0.;
+vec3 shadowCoord(vec3 p){return vec3(.5);}
+float cloudLight(vec3 p,vec3 sun){return 1.;}
+vec4 depthSample(int id,ivec2 px,int lod){
+    int mode=int(gl_FragCoord.x);
+    if(id==2)return mode==2 ? vec4(.2,1.,.2,1.) : vec4(0.,1.,0.,1.);
+    return id==1 ? vec4(mode==1 ? .3 : .8) : vec4(mode==3 ? .7 : .2);
+}
+#define texelFetch depthSample
+#define textureSize(s,l) ivec2(8)
+float surfaceDepth"""+hydro+sub+"""
+layout(location=0) out vec4 result;
+void main(){
+    vec3 sun=vec3(0.,1.,0.);
+    vec3 rgb=submergedLight(vec3(0.),sun,8.,sun,1.);
+    float dep=surfaceDepth(vec3(0.));
+    float a=focusedWater(vec2(.2,.4),1.,3.,vec3(0.),0.);
+    float b=focusedWater(vec2(.2,.4),2.,3.,vec3(0.),0.);
+    result=vec4(rgb.b>0.,abs(dep-6.)<.001,a!=b,submergedLight(vec3(0.),sun,8.,-sun,1.).b==0.);
+}
+"""
+with context(4,1),linked(vs,fixture) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(16)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,4,1,0x1908,0x1401,data)
+    assert list(data.raw)==[255]*4+[0,0,255,255]*3, list(data.raw)
+    print('Water depth, caustic motion, shaft visibility and blockers passed')

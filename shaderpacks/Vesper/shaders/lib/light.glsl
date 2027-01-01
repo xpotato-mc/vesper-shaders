@@ -12,14 +12,6 @@ vec3 handLamp(int id,int power,vec3 p,vec3 n,float side){
     float wrap=.38+.62*max(dot(n,d/max(r,.001)),0.);
     return hue*wrap*(level/15.)*(1.-smoothstep(.35,1.,r/max(1.,level*.78)))/(1.+.073*r*r);
 }
-float causticLace(vec3 w,vec3 sun){
-    vec2 q=(w.xz-.48*sun.xz*w.y)*3.5;
-    float t=frameTimeCounter*.81;
-    q+=.72*sin(q.yx*1.31+vec2(t,-t))+.29*cos(q*2.1-t);
-    float a=sin(q.x+t)+sin(q.y-t)+.72*cos(dot(q,vec2(.79,1.17))+t);
-    float b=sin(q.x*1.56-t)+cos(q.y*1.23+t);
-    return exp2(-18.*a*a)+.48*exp2(-32.*b*b);
-}
 vec3 aerial(vec3 c,vec3 p,vec3 sun){
     float d=length(p);
     float endFog=smoothstep(.64,1.,d/far);

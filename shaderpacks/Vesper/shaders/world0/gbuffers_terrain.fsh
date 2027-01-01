@@ -24,6 +24,8 @@ layout(location=1) out vec4 film;
 uniform int isEyeInWater;
 
 #include "/lib/light.glsl"
+#include "/lib/hydrolight.glsl"
+uniform vec3 vesperAmbienceWind;
 #ifdef VESPER_GRID_ACTIVE
 #include "/lib/grid.glsl"
 #include "/lib/occlusion.glsl"
@@ -120,11 +122,13 @@ void main(){
 #ifdef VESPER_CAUSTICS
     // The first shadow caster must be water. This works on either side of the surface.
     if(day>.01 && lm.y>.08 && cosine>.0 && length(pos)<min(64.,shadowDistance*.78)){
-        vec3 s=shadowCoord(pos+n*.04);
-        if(all(lessThan(abs(s-.5),vec3(.499))) && texture(shadowcolor0,s.xy).g>.5 && texture(shadowcolor0,s.xy).r<.05 &&
-           texture(shadowtex0,s.xy).r<s.z-.00002 && litAt(s,.0003)>.5){
-            float fade=day*cosine*smoothstep(.05,.84,lm.y)*(1.-smoothstep(42.,64.,length(pos)));
-            light+=vec3(.41,.58,.57)*fade*causticLace(pos+cameraPosition,sun);
+        float depth=surfaceDepth(pos+n*.04);
+        if(depth>0. && depth<24.){
+            vec2 source=pos.xz+cameraPosition.xz+bentSun(sun)*depth;
+            float fade=day*cosine*smoothstep(.05,.84,lm.y)*(1.-smoothstep(23.,54.,length(pos)));
+            fade*=cloudLight(pos,sun)*exp(-.108*depth)*(1.-smoothstep(16.,24.,depth));
+            float focus=focusedWater(source,frameTimeCounter,depth,vesperAmbienceWind,rainStrength);
+            light+=vec3(.41,.58,.57)*fade*focus;
         }
     }
 #endif

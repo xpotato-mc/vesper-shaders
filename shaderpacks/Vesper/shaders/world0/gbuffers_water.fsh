@@ -135,6 +135,43 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
     vec3 hit=waterHit(start,dir,env,0.,w,false);
     return mix(env,hit,w);
 }
+// Reproject finite geometry from the exit point, not from the eye.
+// Each depth sample updates the distance along the outgoing view-space ray.
+float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
+    shore=vec3(0.);
+    if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return 0.;
+    vec3 start=(gbufferModelView*vec4(pos,1.)).xyz;
+    vec3 dir=mat3(gbufferModelView)*outgoing;
+    if(dir.z>=-.015)return 0.;
+    float travel=3.;
+    for(int i=0;i<4;i++){
+        vec3 point=start+travel*dir;
+        vec4 clip=gbufferProjection*vec4(point,1.);
+        if(clip.w<=.001)return 0.;
+        vec2 q=.5+.5*clip.xy/clip.w;
+        float border=max(abs(q.x-.5),abs(q.y-.5));
+        if(border>=.499)return 0.;
+        float z=textureLod(depthtex1,q,0.).r;
+        if(z>=.999999){
+            if(i==0){travel=48.;continue;}
+            return 0.;
+        }
+        vec4 b=gbufferProjectionInverse*vec4(q*2.-1.,z*2.-1.,1.);
+        vec3 hit=b.xyz/max(b.w,.00001);
+        float next=(hit.z-start.z)/dir.z;
+        if(next<=.01)return 0.;
+        float error=length(hit-point)/max(1.,next);
+        if(error<.004 || i==3){
+            if((gbufferModelViewInverse*vec4(hit,1.)).y<pos.y-.015)return 0.;
+            vec4 scene=textureLod(colortex4,q,0.);
+            if(!(scene.a<-.99) || any(isnan(scene.rgb)) || any(isinf(scene.rgb)))return 0.;
+            shore=scene.rgb;
+            return (1.-smoothstep(.44,.499,border))*(1.-smoothstep(.006,.08,error));
+        }
+        travel=next;
+    }
+    return 0.;
+}
 #ifdef VESPER_WATER
 #include "/lib/fireflies.glsl"
 #endif
@@ -170,9 +207,7 @@ void main() {
                 vec2 flow=n.xz*sign(n.y);
                 vec2 axis=flow/max(.001,length(flow));
                 float current=smoothstep(.018,.18,length(flow));
-                vec3 top=isEyeInWater==0
-                    ? vesperSurfaceWave(world.xz,frameTimeCounter,incidence,footprint)
-                    : vesperWave(world.xz,frameTimeCounter);
+                vec3 top=vesperSurfaceWave(world.xz,frameTimeCounter,incidence,footprint);
                 slope=top.xz*nearGain;
                 float ripple=sin(dot(world.xz,axis)*7.-frameTimeCounter*5.);
                 slope+=axis*(.028*current*ripple*nearGain*(1.-smoothstep(.08,.38,footprint)));
@@ -186,7 +221,7 @@ void main() {
             slope+=exposure*vesperSwell(world.xz,frameTimeCounter,incidence,footprint,
                                        vesperAmbienceWind,rainStrength);
 #endif
-            tilt=vec3(slope.x,0.,slope.y);
+            tilt=vec3(slope.x,0.,slope.y)*sign(n.y);
         }
         if(side>0.){
             vec3 wallTilt=vec3(0.);
@@ -305,7 +340,7 @@ void main() {
 #endif
         // Biome tint only. No animated atlas color or alpha on any water face.
         float inside=isEyeInWater==1 ? smoothstep(0.,.8,vesperImmersion) : 0.;
-        float internal=1.-smoothstep(.655,.668,cosI);
+        float internal=filteredInternal(cosI,clamp(.002+.05*footprint,.002,.025));
         float alpha=reflection+(1.-reflection)*absorption;
         vec3 premul=sky*reflection+body*(1.-reflection)*absorption;
 #ifdef VESPER_WATER
@@ -342,33 +377,29 @@ void main() {
         if(inside>.001 && n.y<-.75){
             // Snell window: outside the critical angle the surface reflects the lake bed.
             vec3 p=(gbufferModelView*vec4(relativePos+n*.026,1.)).xyz;
-            vec3 below=body*.62;
-            if(internal>.001)below=waterTrace(p,mat3(gbufferModelView)*ray,below);
+            // Outside the screen we have no bed sample. Approximate scattered
+            // light rather than stretching the last visible terrain pixel.
+            float grazing=pow(1.-clamp(-ray.y,0.,1.),2.);
+            float toward=max(dot(ray,reflect(sun,vec3(0.,1.,0.))),0.);
+            float daylight=smoothstep(.02,.35,sun.y)*(1.-rainStrength);
+            vec3 ambient=mix(vec3(.022,.132,.205),vec3(.063,.31,.365),grazing);
+            ambient+=vec3(.045,.123,.14)*daylight*toward*toward;
+            vec3 below=mix(body*.62,light*ambient,openSky);
+            if(internal>.045)below=mix(below,waterTrace(p,mat3(gbufferModelView)*ray,below),smoothstep(.045,.13,internal));
             vec3 through=below;
             vec3 exitRay=refract(view,normal,1.333);
+            // Where the footprint straddles the critical angle, evaluate
+            // the transmitted fraction along the limiting tangent.
+            if(dot(exitRay,exitRay)<.5 && internal<1.)
+                exitRay=normalize(view-normal*dot(view,normal));
             if(dot(exitRay,exitRay)>.5){
-                vec4 clip=gbufferProjection*vec4(mat3(gbufferModelView)*exitRay,0.);
-                vec2 q=.5+.5*clip.xy/max(.0001,clip.w);
-                float border=max(abs(q.x-.5),abs(q.y-.5));
-                float valid=0.;
-                if(clip.w>.001 && border<.5 && all(equal(textureSize(colortex4,0),textureSize(depthtex1,0)))){
-                    vec4 scene=textureLod(colortex4,q,0.);
-                    vec4 b=gbufferProjectionInverse*vec4(q*2.-1.,textureLod(depthtex1,q,0.).r*2.-1.,1.);
-                    vec3 hit=(gbufferModelViewInverse*vec4(b.xyz/max(.00001,b.w),1.)).xyz;
-                    if(scene.a<-.99 && hit.y>relativePos.y-.02 && !any(isnan(scene.rgb)) && !any(isinf(scene.rgb))){
-                        through=scene.rgb;
-                        valid=1.-smoothstep(.44,.5,border);
-                    }
-                }
-                if(valid<1.){
-                    vec3 outside=body*(1.-openSky);
-                    skyRay=exitRay;
-                    exitWeight=(1.-valid)*openSky;
-                    through=mix(outside,through,valid);
-                }
-                float cosT=clamp(-dot(exitRay,normal),0.,1.);
-                internal=max(internal,.02+.98*pow(1.-cosT,5.));
+                vec3 shore;
+                float valid=shoreHit(relativePos,exitRay,shore);
+                skyRay=exitRay;
+                exitWeight=(1.-valid)*openSky;
+                through=shore*valid+body*(1.-valid)*(1.-openSky);
             }else internal=1.;
+            // Blend the underwater reflection without a hard SSR onset.
             inner=mix(through,below,internal);
             innerAlpha=1.;
         }
