@@ -27,6 +27,35 @@ vec3 vesperSurfaceWave(vec2 xz, float time, float incidence, float footprint) {
     return vesperWaveBands(xz,time,gain);
 }
 
+// Fixed world directions keep crests stationary under wind changes.
+// Fade unresolved bands by projected pixel size, including distant swell.
+vec2 vesperSwell(vec2 p,float t,float incidence,float span,vec3 wind,float rain) {
+    vec3 phase=vec3(dot(p,vec2(.161,.094)),dot(p,vec2(.295,-.217)),
+                    dot(p,vec2(-.42,.62)))-t*vec3(1.35,1.90,2.71);
+    vec3 resolved=1.-smoothstep(vec3(.55),vec3(2.8),span*vec3(.186,.366,.749));
+    vec3 slopes=cos(phase+.29*sin(phase.yzx))*resolved;
+    float speed=length(wind.xy);
+    vec2 axis=wind.xy/max(speed,.1);
+    vec3 along=vec3(dot(axis,vec2(.86,.51)),dot(axis,vec2(.81,-.59)),
+                    dot(axis,vec2(-.56,.83)));
+    float gust=speed/(speed+5.);
+    slopes*=mix(vec3(.78),vec3(.32)+gust*(1.+along*.72),clamp(wind.z,0.,1.));
+    vec2 tilt=vec2(dot(slopes,vec3(.019,.012,-.007)),dot(slopes,vec3(.011,-.009,.010)));
+    return tilt*(.08+.92*smoothstep(.01,.32,incidence))*(1.+.55*rain);
+}
+
+// Gravity transports broken filaments down the world Y axis. Do not use
+// the camera-facing normal for the horizontal coordinate (back face flips).
+float vesperFoam(vec3 p,float t,float span) {
+    float u=p.x+p.z;
+    float v=p.y+3.7*t;
+    float phase=6.1*u+.72*sin(2.1*v+u)+.36*sin(3.7*p.y+11.8*t);
+    float body=sin(phase)+.56*cos(11.4*u-1.7*v);
+    float fine=sin(29.*u+.83*sin(4.3*v)+phase)*cos(5.2*v-u);
+    body+=.62*fine*(1.-smoothstep(.025,.10,span));
+    return mix(.23+.65*smoothstep(-1.4,1.45,body),.55,smoothstep(.08,.34,span));
+}
+
 // Approximate distant sky radiance. Surface materials supply their own Fresnel weight.
 vec3 vesperReflection(vec3 eyeToSurface, vec3 normal, vec3 sun, float rain) {
     vec3 ray = reflect(eyeToSurface, normal);

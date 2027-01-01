@@ -77,3 +77,7 @@ option.VESPER_STORM=大流星雨
 option.VESPER_COMET=大彗星
 option.VESPER_CORONA=極大オーロラ
 option.VESPER_NEBULA=星雲
+
+option.VESPER_FALL_FOAM=滝の白泡
+option.VESPER_FALL_SIDES=すべての水側面を滝として描画
+option.VESPER_FALL_SIDES.comment=落下水を判別できない環境向け。水槽の側面にも適用されます。

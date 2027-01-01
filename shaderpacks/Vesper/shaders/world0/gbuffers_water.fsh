@@ -7,6 +7,7 @@
 #define VESPER_WATER_RAY
 #include "/lib/sky.glsl"
 uniform float rainStrength;
+uniform vec3 vesperAmbienceWind;
 uniform int worldDay, worldTime;
 uniform float vesperImmersion;
 #include "/lib/clouds.glsl"
@@ -134,7 +135,7 @@ void main() {
     vec3 face=cross(dx,dy);
     vec3 light=texture(lightmap,lightUV).rgb;
     float d=length(relativePos);
-    if(material!=10000){
+    if(material!=10000 && material!=10014){
         vec4 base=texture(gtexture,uv)*tint;
         if(base.a<.004) discard;
         result=vec4(base.rgb*light,base.a);
@@ -145,29 +146,62 @@ void main() {
         if(dot(n,view)>0.) n=-n;
         vec3 world=cameraPosition+relativePos;
         float side=1.-smoothstep(.20,.85,abs(n.y));
-        // Horizontal water and vertical falls need only one set of waves.
+        float footprint=sqrt(max(dot(dx.xz,dx.xz),dot(dy.xz,dy.xz)));
+        float span=sqrt(max(dot(dx,dx),dot(dy,dy)));
+        float incidence=abs(dot(view,n));
+        float foam=0.;
+        bool falling=material==10014;
+#ifdef VESPER_FALL_SIDES
+        falling=true;
+#endif
         vec3 tilt=vec3(0.);
-        if(d<68.){
-            if(side<1.){
-                float footprint=sqrt(max(dot(dx.xz,dx.xz),dot(dy.xz,dy.xz)));
+        float nearGain=1.-smoothstep(16.,68.,d);
+        if(side<1.){
+            vec2 slope=vec2(0.);
+            if(d<68.){
+                vec2 flow=n.xz*sign(n.y);
+                vec2 axis=flow/max(.001,length(flow));
+                float current=smoothstep(.018,.18,length(flow));
                 vec3 top=isEyeInWater==0
-                    ? vesperSurfaceWave(world.xz,frameTimeCounter,abs(dot(view,n)),footprint)
+                    ? vesperSurfaceWave(world.xz,frameTimeCounter,incidence,footprint)
                     : vesperWave(world.xz,frameTimeCounter);
-                tilt=vec3(top.x,0.,top.z);
+                slope=top.xz*nearGain;
+                float ripple=sin(dot(world.xz,axis)*7.-frameTimeCounter*5.);
+                slope+=axis*(.028*current*ripple*nearGain*(1.-smoothstep(.08,.38,footprint)));
             }
-            if(side>0.){
-                vec2 wallUV=vec2(dot(world.xz,vec2(n.z,-n.x)),world.y+frameTimeCounter*1.32);
-                vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
-                tilt=mix(tilt,vec3(n.z*wall.x,wall.z,-n.x*wall.x)*1.35,side);
-            }
+#ifdef VESPER_WATER
+            float exposure=smoothstep(.55,.96,lightUV.y)*smoothstep(.94,1.,abs(n.y));
+            slope+=exposure*vesperSwell(world.xz,frameTimeCounter,incidence,footprint,
+                                       vesperAmbienceWind,rainStrength);
+#endif
+            tilt=vec3(slope.x,0.,slope.y);
         }
-        vec3 normal=normalize(n+tilt*(1.-smoothstep(16.,68.,d)));
+        if(side>0.){
+            vec3 wallTilt=vec3(0.);
+            if(falling){
+                vec2 wallUV=vec2(world.x+world.z,world.y+frameTimeCounter*2.7);
+                vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
+                wallTilt=vec3(abs(n.z)*wall.x,wall.z,abs(n.x)*wall.x)*1.35*nearGain;
+#if defined(VESPER_WATER) && defined(VESPER_FALL_FOAM)
+                foam=side*vesperFoam(world,frameTimeCounter,span)*(isEyeInWater==0 ? 1. : 0.);
+#endif
+            }
+            tilt=mix(tilt,wallTilt,side);
+        }
+        vec3 normal=normalize(n+tilt);
         float cosI=clamp(dot(-view,normal),0.,1.);
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(depthtex1,0));
         float depth=textureLod(depthtex1,screen,0.).r;
         vec4 bottom=gbufferProjectionInverse*vec4(vec3(screen,depth)*2.-1.,1.);
         float path=max(0.,length(bottom.xyz)/max(abs(bottom.w),.00001)-d);
         float absorption=.065+.65*(1.-exp(-.103*path));
+        // Air behind a falling sheet is not water. Mix in diffuse bubbles
+        // before both the sheltered and open-water compositing paths.
+        if(falling) absorption=mix(absorption,.18,side);
+        float opacity=absorption+(1.-absorption)*foam;
+        vec3 body=mix(vec3(.064,.355,.51),tint.rgb,.24)*light;
+        body=mix(body,light*vec3(.82,.93,.98),foam/max(.001,opacity));
+        absorption=opacity;
         vec3 sun=normalize(mat3(gbufferModelViewInverse)*sunPosition);
         vec3 ray=reflect(view,normal);
         float fresnel=.18;
@@ -175,6 +209,7 @@ void main() {
         fresnel=.045+.91*pow(1.-cosI,5.);
 #endif
 #ifdef VESPER_WATER
+        fresnel*=1.-.86*foam;
         // Below ground, resolve nearby geometry without invoking the celestial sky.
         // Keep this path independent of the expensive outdoor / underwater passes.
         float shelter=(1.-smoothstep(.25,.58,lightUV.y))*(1.-smoothstep(12.,28.,d));
@@ -196,7 +231,7 @@ void main() {
             env=mix(env,nearby,confidence);
 #endif
             float crest=.5*(ripple+strength);
-            vec3 body=mix(vec3(.064,.355,.51),tint.rgb,.24)*light;
+
             body+=shelter*light*vec3(.07,.18,.25)*(.34+.52*glint+.28*crest);
             absorption+=shelter*(.095+.055*crest)*(1.-absorption);
             float f=fresnel*shelter;
@@ -240,7 +275,6 @@ void main() {
         }
 #endif
         // Biome tint only. No animated atlas color or alpha on any water face.
-        vec3 body=mix(vec3(.064,.355,.51),tint.rgb,.24)*light;
         float inside=isEyeInWater==1 ? 1. : clamp(vesperImmersion,0.,1.);
         float internal=1.-smoothstep(.655,.668,cosI);
         float alpha=reflection+(1.-reflection)*absorption;

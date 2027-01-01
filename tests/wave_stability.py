@@ -52,3 +52,29 @@ with context(w,h),linked(vs,fs) as program:
             assert 0<b<a*.7 and d<c*.7
         else:
             assert abs(a-b)<.01 and abs(c-d)<.01
+
+# Exercise the actual long-wave and falling-sheet functions independently
+# from the legacy near-field thresholds above.
+water = (ROOT/'lib/water.glsl').read_text()
+probe = '#version 330 compatibility\n' + water + """
+layout(location=0) out vec4 result;
+void main(){
+    vec3 p=vec3(gl_FragCoord.xy*.033,13.);
+    float a=vesperFoam(p,0.,.033);
+    float down=vesperFoam(p-vec3(0.,.37,0.),.1,.033);
+    float up=vesperFoam(p+vec3(0.,.37,0.),.1,.033);
+    vec2 s=vesperSwell(p.xy,0.,.12,1.,vec3(0.),0.);
+    vec2 aliased=vesperSwell(p.xy,0.,.12,17.,vec3(0.),0.);
+    result=vec4(a,abs(a-down),abs(a-up),length(aliased)==0. ? length(s)*80. : 1.);
+}
+"""
+with context(256,256),linked(vs,probe) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(256*256*4)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,256,256,0x1908,0x1401,data)
+    foam,down,up,swell=[data.raw[i::4] for i in range(4)]
+    assert 0<min(foam)<80 and 200<max(foam)<255
+    assert sum(down)<.25*sum(up)
+    assert 0<sum(swell) and max(swell)<255
+    print('Downward foam transport and filtered distant swell passed')

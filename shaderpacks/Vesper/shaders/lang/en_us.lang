@@ -77,3 +77,7 @@ option.VESPER_STORM=Meteor storm
 option.VESPER_COMET=Great comet
 option.VESPER_CORONA=Auroral outburst
 option.VESPER_NEBULA=Nebula
+
+option.VESPER_FALL_FOAM=Waterfall foam
+option.VESPER_FALL_SIDES=Treat all water sides as falls
+option.VESPER_FALL_SIDES.comment=Compatibility fallback for missing fluid states. Also affects aquarium walls.

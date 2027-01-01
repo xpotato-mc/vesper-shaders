@@ -6,6 +6,8 @@
 #define VESPER_HAND
 #define VESPER_HAZE
 #define VESPER_WATER
+#define VESPER_FALL_FOAM
+//#define VESPER_FALL_SIDES
 #define VESPER_FRESNEL
 //#define VESPER_WATER_SSR
 #define VESPER_CAUSTICS
