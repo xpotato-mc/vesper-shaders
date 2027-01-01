@@ -1,6 +1,16 @@
 #ifndef VESPER_WATER_GLSL
 #define VESPER_WATER_GLSL
 
+// Effective attenuation in display RGB. Wider paths lose reds first.
+// The opaque scene is supplied separately from the foam and reflected sky.
+vec3 vesperTransmission(float path){
+    return exp(-vec3(.205,.088,.062)*clamp(path,0.,96.));
+}
+vec3 vesperThrough(vec3 bottom,vec3 scatter,float path){
+    vec3 transmission=vesperTransmission(path);
+    return bottom*transmission+scatter*(1.-transmission);
+}
+
 // Short waves perturb only the normal.
 vec3 vesperWaveBands(vec2 worldXZ, float time, vec3 gain) {
     vec3 phase = vec3(dot(worldXZ, vec2(1.47, 0.73)),
@@ -61,7 +71,7 @@ float vesperWhitecap(vec2 p,float t,vec3 wind,float rain,float span){
 }
 float vesperGlitter(vec3 ray,vec3 sun,float rain,float eclipse){
     float d=1.-clamp(dot(ray,sun),0.,1.);
-    float mask=smoothstep(.035,.16,sun.y)*(1.-rain)*(1.-eclipse);
+    float mask=smoothstep(.002,.09,sun.y)*(1.-rain)*(1.-eclipse);
     return mask*smoothstep(.00002,.00012,d)*(2.4*exp2(-850.*d)+.28*exp2(-135.*d));
 }
 

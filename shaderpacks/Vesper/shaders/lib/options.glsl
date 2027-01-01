@@ -6,6 +6,7 @@
 #define VESPER_HAND
 #define VESPER_HAZE
 #define VESPER_WATER
+#define VESPER_WATER_DEPTH
 #define VESPER_SWELL
 #define VESPER_WHITECAPS
 #define VESPER_GLITTER

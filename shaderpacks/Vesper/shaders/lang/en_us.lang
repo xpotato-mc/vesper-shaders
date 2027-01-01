@@ -84,3 +84,4 @@ option.VESPER_FALL_SIDES.comment=Compatibility fallback for missing fluid states
 option.VESPER_SWELL=Wave displacement
 option.VESPER_WHITECAPS=Wind-driven whitecaps
 option.VESPER_GLITTER=Sun glitter
+option.VESPER_WATER_DEPTH=Depth-dependent water colour

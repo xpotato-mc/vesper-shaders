@@ -84,3 +84,4 @@ option.VESPER_FALL_SIDES.comment=落下水を判別できない環境向け。�
 option.VESPER_SWELL=水面の上下動
 option.VESPER_WHITECAPS=風による白波
 option.VESPER_GLITTER=太陽のきらめき
+option.VESPER_WATER_DEPTH=水深による水の色

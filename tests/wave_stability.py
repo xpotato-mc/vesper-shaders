@@ -130,3 +130,29 @@ with context(128,128),linked(vs,pool) as program:
     assert 0<min(a)<max(a)<255 and sum(abs(x-y) for x,y in zip(a,b))>len(a)*8
     assert c==d and len(set(c))==1
     print('Impact foam animation and distance filtering passed')
+
+# Check the shared sky/reflection functions and spectral water response.
+from check_sky import sources
+optics = sources(2,2)[1].split('void main()')[0] + water + """
+void main(){
+    float m=gl_FragCoord.x*.25;
+    vec3 t=vesperTransmission(m);
+    vec3 next=vesperTransmission(m+.25);
+    vec3 d=normalize(vec3(1.,.028,0.));
+    vec3 low=solarTransmission(d.y);
+    vec3 high=solarTransmission(.9);
+    bool horizon=solarVisibility(d,d,0.)>.98 && solarVisibility(d,d,1.)==0.
+                 && solarVisibility(d,vec3(0.,1.,0.),0.)==0.;
+    bool tint=low.r>low.g && low.g>low.b && high.b>.95 && high.r>low.r;
+    vec3 s=vec3(.02,.17,.21);
+    bool clear=length(vesperThrough(vec3(1.),s,0.)-vec3(1.))<.00001;
+    skyColor=vec4(horizon,tint,clear && t.r<t.g && t.g<t.b,all(lessThan(next,t)));
+}
+"""
+with context(256,1),linked(vs,optics) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(256*4)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,256,1,0x1908,0x1401,data)
+    assert min(data.raw)==255
+    print('Low sun, overcast, solar chromaticity and 256 water path lengths passed')

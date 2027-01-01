@@ -158,6 +158,23 @@ float vesperLunarAlbedo(vec2 p, vec2 light, float footprint) {
     return clamp(base+relief,.32,1.);
 }
 
+// Approximate the extra optical path through a curved atmosphere. Coefficients
+// are calibrated for display RGB, the native colour space of the sky pass.
+vec3 solarTransmission(float elevation){
+    float h=clamp(elevation,0.,1.);
+    float air=max(0.,inversesqrt(h*h+.0016)-1.);
+    return exp(-vec3(.012,.054,.128)*air);
+}
+// Keep the horizon fog far from the sun. Near the disc use the actual
+// horizon, so a setting sun can pass through it instead of fading at 5 deg.
+float solarVisibility(vec3 ray,vec3 sun,float rain){
+    float base=smoothstep(.035,.085,ray.y);
+    float opening=(1.-smoothstep(.012,.21,length(ray-sun)))*(1.-smoothstep(.0,.55,rain));
+    float disc=1.-smoothstep(.005,.009,length(ray-sun));
+    float low=mix(smoothstep(-.001,.022,ray.y),smoothstep(-.001,.002,ray.y),disc);
+    return mix(base,low,opening*smoothstep(-.02,.0,sun.y));
+}
+
 vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float displayRadius,
                  vec3 lunarNorth, float edge) {
     float ds = length(ray - sun);
@@ -165,8 +182,9 @@ vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float 
     float sunlight = 1.0 - smoothstep(vesperSunRadius - edge, vesperSunRadius + edge, ds);
     float moonMask = 1.0 - smoothstep(displayRadius - edge, displayRadius + edge, dm);
     float limb = sqrt(max(0.0, 1.0 - (ds * ds) / (vesperSunRadius * vesperSunRadius)));
-    vec3 solarColor=mix(vec3(1.82,1.18,.68),vec3(1.72,1.70,1.64),smoothstep(.025,.32,sun.y));
-    solarColor*=mix(vec3(.82,.80,.76),vec3(1.),limb);
+    vec3 solarColor=vec3(1.95,1.91,1.84)*solarTransmission(ray.y)+sky*.32;
+    // The centre remains brighter and slightly cooler than the limb.
+    solarColor*=mix(vec3(.78,.71,.62),vec3(1.),limb);
     // Mask the Sun geometrically before adding back light from the Moon.
     // Subtracting masks avoids a spurious annulus at exact alignment.
     vec3 result = mix(sky, solarColor, max(0.0, sunlight - moonMask));
@@ -221,13 +239,18 @@ vec3 vesperSkyTimed(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
     vec3 day = mix(vec3(0.136, 0.386, 0.683), vec3(0.792, 0.874, 0.955), horizon);
     vec3 sky = mix(night, day, clearDay);
     sky = mix(sky, vec3(1.0, 0.463, 0.182), twilight * horizon * (0.16 + 0.79 * towardsSun));
-    sky += vec3(0.42, 0.32, 0.19) * clearDay * exp2(-8.5 * ds);
+    vec3 direct=solarTransmission(sun.y);
+    float above=smoothstep(-.025,.04,sun.y);
+    float solarEnergy=clearDay*above;
+    // Warm, directional aerial haze. Keep the halo below the disc intensity.
+    sky+=vec3(.28,.25,.22)*direct*solarEnergy*exp2(-7.5*ds);
     sky += vec3(0.45, 0.52, 0.63) * smoothstep(0.94, 1.0, cover)
          * exp2(-100.0 * ds) * smoothstep(displayRadius, displayRadius + pixel, dm);
     // A compact aureole and broader scattering around the physical solar disc.
     float r=ds/vesperSunRadius;
-    vec3 glow=mix(vec3(1.,.57,.28),vec3(1.,.96,.89),smoothstep(.04,.38,sun.y));
-    sky+=glow*clearDay*(.48*exp2(-.78*r)+.15*exp2(-.13*r));
+    float mie=1./(1.+.014*r*r);
+    float core=1./(1.+.55*r*r);
+    sky+=direct*solarEnergy*(.38*core+.19*mie*sqrt(mie));
     float rain = clamp(rainStrength, 0.0, 1.0);
     float starlight = (1.0 - smoothstep(0.0, 0.44, clearDay)) * visible * (1.0 - rain);
     if (starlight > .001) {
@@ -238,7 +261,7 @@ vec3 vesperSkyTimed(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
         sky += visible*(1.-rain)*vesperEvents(ray,sun,pixel,dayIndex,ticks,1.-smoothstep(-.16,.0,sun.y));
 
     // Expensive surface shading is restricted to pixels touching either disc.
-    if (min(ds, dm) <= displayRadius + 2.0 * pixel && visible > 0.0) {
+    if (min(ds, dm) <= displayRadius + 2.0 * pixel && ray.y>-.006) {
         vec3 axis = abs(moon.z) < 0.999 ? vec3(0,0,1) : vec3(0,1,0);
         vec3 east = normalize(cross(axis, moon));
         vec3 north = cross(moon, east);
@@ -251,7 +274,7 @@ vec3 vesperSkyTimed(vec3 worldRay, vec3 worldSun, vec3 worldMoon,
             vec3 sampleRay = normalize(ray + dx * sub.x + dy * sub.y);
             sum += vesperDiscs(sky, sampleRay, sun, moon, east, displayRadius, north, edge);
         }
-        sky = mix(sky, sum / float(VESPER_SKY_SAMPLES), visible);
+        sky = mix(sky, sum / float(VESPER_SKY_SAMPLES), max(visible,smoothstep(-.006,.001,ray.y)*(1.-smoothstep(.01,.04,ds))));
     }
     // A continuous upper deck behind the broken lower clouds, including reflections.
     float deck = smoothstep(0.0, 0.55, rain);

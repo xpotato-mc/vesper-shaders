@@ -41,12 +41,13 @@ layout(location=0) out vec4 result;
 // Use the same phase, eclipse and cloud slab as the visible sky.
 vec3 waterSky(vec3 ray,vec3 sun,vec3 surface,float glitter){
 #ifdef VESPER_SKY
-    if(ray.y<=.035)return fogColor;
+    float visibility=solarVisibility(ray,sun,rainStrength);
+    if(visibility<=0.)return fogColor;
     vec3 moon=vesperMoon(sun,worldDay,worldTime);
     vec3 c=vesperSkyTimed(ray,sun,moon,vesperToStars(sun),rainStrength,worldDay,worldTime);
 #ifdef VESPER_GLITTER
     c+=glitter*vesperGlitter(ray,sun,rainStrength,vesperSolarCoverage(sun,moon))
-       *mix(vec3(1.,.54,.21),vec3(1.,.96,.88),smoothstep(.05,.48,sun.y));
+       *solarTransmission(sun.y)*(1.-smoothstep(.0,.55,rainStrength));
 #endif
 #if VESPER_CLOUD_STEPS > 0
     c=vesperClouds(c,ray,sun,vesperSolarCoverage(sun,moon),surface,frameTimeCounter,rainStrength);
@@ -54,7 +55,7 @@ vec3 waterSky(vec3 ray,vec3 sun,vec3 surface,float glitter){
 #ifdef VESPER_LIGHTING
     c*=mix(VESPER_NIGHT,1.,max(smoothstep(-.16,.08,sun.y),smoothstep(.18,.65,max(c.b,c.r))));
 #endif
-    return mix(fogColor,c,smoothstep(.035,.085,ray.y));
+    return mix(fogColor,c,visibility);
 #else
     return fogColor;
 #endif
@@ -307,6 +308,28 @@ void main() {
         float internal=1.-smoothstep(.655,.668,cosI);
         float alpha=reflection+(1.-reflection)*absorption;
         vec3 premul=sky*reflection+body*(1.-reflection)*absorption;
+#ifdef VESPER_WATER
+#ifdef VESPER_WATER_DEPTH
+        // Only replace the opaque background at a verified, same-pixel hit.
+        // Keep scalar blending for glass, falling sheets, sky and submersion.
+        if(inside<.001 && side<.001 && !falling && depth<1. && depth>gl_FragCoord.z &&
+           all(equal(textureSize(colortex4,0),textureSize(depthtex1,0)))){
+            vec4 bed=texelFetch(colortex4,ivec2(gl_FragCoord.xy),0);
+            if(bed.a<-.99 && !any(isnan(bed.rgb)) && !any(isinf(bed.rgb))){
+                vec3 shallow=mix(vec3(.05,.34,.40),tint.rgb,.22);
+                vec3 deep=mix(vec3(.014,.093,.19),tint.rgb,.08);
+                vec3 scatter=mix(shallow,deep,smoothstep(2.,26.,path))*light;
+                vec3 through=vesperThrough(bed.rgb,scatter,path);
+                vec3 water=mix(through,light*vec3(.82,.93,.98),foam);
+                // Retain a scalar share of framebuffer transmission for
+                // translucent objects already drawn ahead of the bed.
+                float pass=(1.-reflection)*(1.-foam)*vesperTransmission(path).r;
+                premul=sky*reflection+(1.-reflection)*water-pass*bed.rgb;
+                alpha=1.-pass;
+            }
+        }
+#endif
+#endif
         float innerAlpha=mix(.06,.76,internal);
         vec3 inner=mix(vec3(.22,.53,.67),vec3(.035,.24,.33),internal)*light;
 #ifdef VESPER_WATER
