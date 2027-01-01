@@ -322,3 +322,34 @@ with context(3,1),linked(vs,testBed) as program:
     gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,3,1,0x1908,0x1401,data)
     assert list(data.raw)==[255,0,255,255]+[0,255,255,255]*2,list(data.raw)
     print('Off-screen bed, empty data and upward rejection passed')
+
+# A five-block bank filtered across a High-profile shadow texel (256/4096).
+# Slide the same bank through the ray bracket. A flat bank must not acquire
+# light/dark stripes from the phase of the final bisection step.
+bank = testBed[:testBed.index('vec4 lookup')]+"""
+vec4 lookup(int id,vec2 coord,float lod){
+    if(id==2)return vec4(.85,.65,.4,1.);
+    float x=(coord.x-.5)*32.;
+    float bankX=6.+gl_FragCoord.x/512.;
+    float h=mix(-3.,2.,clamp((x-bankX)*16.,0.,1.));
+    return vec4(.5-h/32.);
+}
+#define textureLod lookup
+vec3 bedReflection("""+trace+"""
+layout(location=0) out vec4 result;
+void main(){
+    vec3 ambient=vec3(.03,.12,.18);
+    vec3 view=normalize(vec3(1.,-.42,0.));
+    vec3 bed=bedReflection(vec3(0.,2.,0.),view,ambient,vec3(1.),0.);
+    result=vec4(bed,1.);
+}
+"""
+with context(512,1),linked(vs,bank) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(2048)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,512,1,0x1908,0x1401,data)
+    green=data.raw[1::4]
+    jump=max(abs(a-b) for a,b in zip(green,green[1:]))
+    print('Bank reflection green range and max adjacent step:',min(green),max(green),jump)
+    assert min(green)>42 and jump<=2

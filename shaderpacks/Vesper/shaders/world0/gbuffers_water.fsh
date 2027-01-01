@@ -158,7 +158,7 @@ vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
         float gap=(q.z-depth)/max(unit,1e-6);
         if(i==0 && gap>0.)return ambient;
         if(gap>0.){
-            for(int j=0;j<5;j++){
+            for(int j=0;j<11;j++){
                 float mid=.5*(lo+hi);
                 vec3 m=origin+delta*mid;
                 float z=textureLod(shadowtex1,m.xy,0.).r;
