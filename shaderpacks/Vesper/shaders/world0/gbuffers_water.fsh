@@ -234,8 +234,10 @@ float shoreLip(vec3 pos,vec3 outgoing,out vec3 lip){
     vec3 ray=mat3(gbufferModelView)*flatRay;
     if(ray.z>=-.025)return 0.;
     float t=1.2;
+    vec4 baseClip=gbufferProjection*vec4(start,1.);
+    vec4 clipStep=gbufferProjection*vec4(ray,0.);
     for(int i=0;i<7;i++){
-        vec4 clip=gbufferProjection*vec4(start+ray*t,1.);
+        vec4 clip=baseClip+t*clipStep;
         if(clip.w<.01)return 0.;
         vec2 uv=.5+.5*clip.xy/clip.w;
         float border=max(abs(uv.x-.5),abs(uv.y-.5));
@@ -271,9 +273,11 @@ float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
     // does not imply that the whole outgoing ray is clear.
     float travel=1.;
     float lastClear=0.;
+    vec4 baseClip=gbufferProjection*vec4(start,1.);
+    vec4 clipStep=gbufferProjection*vec4(dir,0.);
     for(int i=0;i<9;i++){
         vec3 point=start+travel*dir;
-        vec4 clip=gbufferProjection*vec4(point,1.);
+        vec4 clip=baseClip+travel*clipStep;
         if(clip.w<=.001)return 0.;
         vec2 q=.5+.5*clip.xy/clip.w;
         float border=max(abs(q.x-.5),abs(q.y-.5));
