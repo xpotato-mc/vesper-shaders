@@ -12,6 +12,8 @@ uniform int worldDay, worldTime;
 uniform float vesperImmersion;
 #include "/lib/clouds.glsl"
 uniform sampler2D colortex4;
+#include "/lib/shade.glsl"
+uniform sampler2D shadowcolor1;
 uniform mat4 gbufferProjection,gbufferModelView;
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
@@ -134,6 +136,52 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
     float w;
     vec3 hit=waterHit(start,dir,env,0.,w,false);
     return mix(env,hit,w);
+}
+// Search the opaque shadow field beyond the camera frustum. Distances
+// along the reflected ray are in blocks. Reject large discontinuities
+// rather than wrapping the colour of a foreground cliff across the water.
+vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
+#ifdef VESPER_BED
+#ifdef VESPER_SHADOWS
+    if(dir.y>=-.035 || length(start)>shadowDistance*.8)return ambient;
+    vec3 origin=shadowCoord(start);
+    vec3 delta=shadowCoord(start+dir)-origin;
+    if(abs(delta.z)<1e-7)return ambient;
+    float lo=0.;
+    float unit=abs(shadowProjection[2].z)*.5;
+
+    for(int i=0;i<=11;i++){
+        float hi=.06+.205*float(i*i);
+        vec3 q=origin+delta*hi;
+        if(any(greaterThan(abs(q-.5),vec3(.498))))break;
+        float depth=textureLod(shadowtex1,q.xy,0.).r;
+        float gap=(q.z-depth)/max(unit,1e-6);
+        if(i==0 && gap>0.)return ambient;
+        if(gap>0.){
+            for(int j=0;j<5;j++){
+                float mid=.5*(lo+hi);
+                vec3 m=origin+delta*mid;
+                float z=textureLod(shadowtex1,m.xy,0.).r;
+                if(m.z>z){hi=mid;q=m;gap=(m.z-z)/max(unit,1e-6);}
+                else lo=mid;
+            }
+            vec4 sampleBed=textureLod(shadowcolor1,q.xy,0.);
+            float border=max(abs(q.x-.5),abs(q.y-.5));
+            float confidence=(1.-smoothstep(.16,1.65,gap))*(1.-smoothstep(.42,.495,border));
+            confidence*=(1.-smoothstep(shadowDistance*.63,shadowDistance*.8,length(start)))*smoothstep(.75,.99,sampleBed.a)*(1.-smoothstep(15.,25.,hi));
+            vec3 hit=start+dir*hi;
+            vec2 xz=hit.xz+cameraPosition.xz;
+            vec2 slope=vesperWave(xz,frameTimeCounter).xz;
+            float glimmer=pow(clamp(.52+dot(slope,vec2(5.1,4.6)),0.,1.),3.);
+            vec3 lit=sampleBed.rgb*light*(.55+.38*day+.55*day*glimmer);
+            vec3 path=exp(-vec3(.153,.066,.048)*hi);
+            return mix(ambient,lit,confidence*path);
+        }
+        lo=hi;
+    }
+#endif
+#endif
+    return ambient;
 }
 // Reproject finite geometry from the exit point, not from the eye.
 // Each depth sample updates the distance along the outgoing view-space ray.
@@ -385,7 +433,13 @@ void main() {
             vec3 ambient=mix(vec3(.022,.132,.205),vec3(.063,.31,.365),grazing);
             ambient+=vec3(.045,.123,.14)*daylight*toward*toward;
             vec3 below=mix(body*.62,light*ambient,openSky);
-            if(internal>.045)below=mix(below,waterTrace(p,mat3(gbufferModelView)*ray,below),smoothstep(.045,.13,internal));
+            if(internal>.045){
+                float weight;
+                vec3 onscreen=waterHit(p,mat3(gbufferModelView)*ray,below,.2,weight,false);
+                vec3 offscreen=below;
+                if(weight<.99)offscreen=bedReflection(relativePos+n*.026,ray,below,light,daylight);
+                below=mix(below,mix(offscreen,onscreen,weight),smoothstep(.045,.13,internal));
+            }
             vec3 through=below;
             vec3 exitRay=refract(view,normal,1.333);
             // Where the footprint straddles the critical angle, evaluate

@@ -288,3 +288,37 @@ with context(4,1),linked(vs,fixture) as program:
     gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,4,1,0x1908,0x1401,data)
     assert list(data.raw)==[255]*4+[0,0,255,255]*3, list(data.raw)
     print('Water depth, caustic motion, shaft visibility and blockers passed')
+
+# A finite bed must survive a straight-up view with no camera-space hit.
+programText=(ROOT/'world0/gbuffers_water.fsh').read_text()
+trace=programText.split('vec3 bedReflection(',1)[1].split('// Reproject finite geometry',1)[0]
+testBed='#version 330 compatibility\n'+water+"""
+#define VESPER_BED
+#define VESPER_SHADOWS
+const int shadowtex1=1,shadowcolor1=2;
+const mat4 shadowProjection=mat4(.0625);
+const vec3 cameraPosition=vec3(0.);
+const float shadowDistance=96., frameTimeCounter=1.;
+vec3 shadowCoord(vec3 p){return .5+vec3(p.x,p.z,-p.y)/32.;}
+vec4 lookup(int id,vec2 coord,float lod){
+    if(id==1)return vec4(gl_FragCoord.x>2. ? 1. : .5625);
+    return vec4(.85,.65,.4,gl_FragCoord.x<1. ? 1. : 0.);
+}
+#define textureLod lookup
+vec3 bedReflection("""+trace+"""
+layout(location=0) out vec4 result;
+void main(){
+    vec3 ambient=vec3(.03,.12,.18);
+    vec3 view=normalize(vec3(1.,-.7,0.));
+    vec3 bed=bedReflection(vec3(0.,2.,0.),view,ambient,vec3(1.),1.);
+    vec3 sky=bedReflection(vec3(0.,2.,0.),-view,ambient,vec3(1.),1.);
+    result=vec4(bed.r>.15,length(bed-ambient)<.001,sky==ambient,1.);
+}
+"""
+with context(3,1),linked(vs,testBed) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(12)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,3,1,0x1908,0x1401,data)
+    assert list(data.raw)==[255,0,255,255]+[0,255,255,255]*2,list(data.raw)
+    print('Off-screen bed, empty data and upward rejection passed')

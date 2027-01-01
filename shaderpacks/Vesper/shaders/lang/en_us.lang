@@ -88,3 +88,4 @@ option.VESPER_WATER_DEPTH=Depth-dependent water colour
 option.VESPER_BACKLIGHT=Backlight exposure
 option.VESPER_SUBRAYS=Underwater light shafts
 option.VESPER_MOTES=Suspended particles
+option.VESPER_BED=Off-screen bed reflections

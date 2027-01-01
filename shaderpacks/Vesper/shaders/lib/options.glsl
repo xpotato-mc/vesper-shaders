@@ -17,6 +17,7 @@
 //#define VESPER_WATER_SSR
 #define VESPER_CAUSTICS
 #define VESPER_SUBRAYS
+#define VESPER_BED
 #define VESPER_MOTES
 #define VESPER_AO
 //#define VESPER_GI
