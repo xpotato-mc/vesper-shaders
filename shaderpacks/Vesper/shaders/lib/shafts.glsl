@@ -144,13 +144,13 @@ void main(){
         if(key<0.)f+=1.25*f*(1.-f)*(.5-f);
         vec3 light=vec3(0.);
         float total=0.;
+        float tolerance=clamp(.018*distanceToEnd,.16,1.25);
         for(int y=0;y<=1;y++)for(int x=0;x<=1;x++){
             ivec2 q=clamp(base+ivec2(x,y),ivec2(0),size-1);
             vec4 tap=texelFetch(colortex5,q,0);
             vec2 w=mix(1.-f,f,vec2(x,y));
             // For steep slopes allow a nearer ray, never extend a ray behind a wall.
             float gap=key-tap.a;
-            float tolerance=clamp(.018*distanceToEnd,.16,1.25);
             float weight=w.x*w.y*(1.-smoothstep(.06,gap>0. ? tolerance : .16,abs(gap)));
             if(tap.a*key<=0.)weight=0.;
             total+=weight;

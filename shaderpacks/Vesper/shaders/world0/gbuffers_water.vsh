@@ -8,6 +8,7 @@
 #include "/lib/water.glsl"
 in vec4 mc_Entity;
 uniform mat4 gbufferModelView;
+uniform int isEyeInWater;
 uniform vec3 cameraPosition,vesperAmbienceWind;
 uniform float frameTimeCounter,rainStrength;
 out vec3 restPos;
@@ -55,7 +56,7 @@ void main() {
     if(material==10014)fallTop=findTop(restPos+at_midBlock.xyz/64.);
     // Test the four columns sharing an exposed surface corner. Interpolate
     // into the adjacent water, without sampling the grid per fragment.
-    if(material==10000 && length(restPos)<48.){
+    if(isEyeInWater==0 && material==10000 && length(restPos)<48.){
         ivec3 q=ivec3(floor(gridPos(restPos)+vec3(.5,.6,.5)));
         if(hasFall(q) || hasFall(q-ivec3(1,0,0)) ||
            hasFall(q-ivec3(0,0,1)) || hasFall(q-ivec3(1,0,1)))

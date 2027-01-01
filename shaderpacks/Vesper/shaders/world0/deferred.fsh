@@ -65,11 +65,10 @@ vec3 traceWet(vec3 start,vec3 stepDir,vec3 sky,float pool){
 #endif
     return sky;
 }
-void wetGround(inout vec3 surfaceColor){
+void wetGround(inout vec3 surfaceColor,vec3 p){
     if(wetness<.001) return;
     vec4 mask=texelFetch(colortex2,ivec2(gl_FragCoord.xy),0);
     if(mask.r<.001) return;
-    vec3 p=viewPos(uv);
     float dist=length(p);
     if(abs(dist-(mask.g*255.0+mask.b))>.025+.00002*dist*dist || dist>96.0) return;
     vec3 rel=(gbufferModelViewInverse*vec4(p,1)).xyz;
@@ -103,7 +102,13 @@ void main(){
     opaque=vec4(color.rgb,-1.);
     return;
 #endif
-    vec3 p=viewPos(uv);
+    float centerDepth=textureLod(depthtex0,uv,0.).r;
+    if(centerDepth>=.999999 && wetness<.001){
+        opaque=vec4(color.rgb,-1.);
+        return;
+    }
+    vec4 centerPoint=gbufferProjectionInverse*vec4(vec3(uv,centerDepth)*2.-1.,1.);
+    vec3 p=centerPoint.xyz/max(1e-6,centerPoint.w);
     vec3 dx,dy;
     bool gather=false;
 #ifdef VESPER_AO
@@ -112,7 +117,7 @@ void main(){
 #ifdef VESPER_GI
     gather=true;
 #endif
-    if(gather && -p.z<56. && -p.z>.08 && textureLod(depthtex0,uv,0.).r<.999999){
+    if(gather && -p.z<56. && -p.z>.08 && centerDepth<.999999){
         // Choose the neighbour on the same plane at silhouettes.
         vec2 px=1./vec2(textureSize(depthtex0,0));
         vec3 left=p-viewPos(uv-vec2(px.x,0)), right=viewPos(uv+vec2(px.x,0))-p;
@@ -145,7 +150,7 @@ void main(){
         color.rgb*=1.-min(.39,occ*fade*1.54);
         color.rgb+=bounce*fade*.68*(.15+color.rgb)*(1.-clamp(color.rgb,0.,1.));
     }
-    wetGround(color.rgb);
+    wetGround(color.rgb,p);
     // Signed validity marker: an atlas or a cleared target must never become a reflection.
     opaque=vec4(color.rgb,-1.0);
 }

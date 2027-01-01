@@ -74,7 +74,14 @@ void main() {
     uv=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
     vec3 p=(shadowModelViewInverse*gl_ModelViewMatrix*gl_Vertex).xyz;
 #ifdef VESPER_GRID_ACTIVE
-    recordBlock(p,caster);
+    // Cube vertices share one cell. Elect one corner per complete quad
+    // using its centre offset. Keep arbitrary geometry on the general path.
+    vec3 cornerOffset=at_midBlock.xyz;
+    bool cube=(caster==10006 || caster==10009) &&
+              all(lessThan(abs(abs(cornerOffset)-vec3(32.)),vec3(.5)));
+    // Each of the six faces contains exactly one of the two opposite
+    // corners (+,+,+) and (-,-,-), independent of face UV orientation.
+    if(!cube || abs(dot(sign(cornerOffset),vec3(1.)))>2.)recordBlock(p,caster);
 #ifdef VESPER_BED
     cacheShore(p,caster,uv);
 #endif
