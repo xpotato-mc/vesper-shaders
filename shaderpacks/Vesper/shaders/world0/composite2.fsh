@@ -5,6 +5,7 @@ uniform sampler2D colortex0;
 in vec2 uv;
 /* RENDERTARGETS: 0 */
 layout(location=0) out vec4 color;
+flat in float solarExposure;
 vec3 bright(vec2 q){
     vec3 v=textureLod(colortex0,clamp(q,.001,.999),0.).rgb;
     return v*smoothstep(.78,1.06,dot(v,vec3(.27,.62,.11)));
@@ -28,6 +29,7 @@ void main(){
     }
     c+=halo*(.17/8.);
 #endif
+    c*=solarExposure;
 #ifdef VESPER_TONE
     // Vesper's inputs are display RGB. Roll off highlights in luminance space.
     float y=dot(c,vec3(.2126,.7152,.0722));

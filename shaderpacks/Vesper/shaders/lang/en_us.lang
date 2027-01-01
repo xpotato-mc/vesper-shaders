@@ -85,3 +85,4 @@ option.VESPER_SWELL=Wave displacement
 option.VESPER_WHITECAPS=Wind-driven whitecaps
 option.VESPER_GLITTER=Sun glitter
 option.VESPER_WATER_DEPTH=Depth-dependent water colour
+option.VESPER_BACKLIGHT=Backlight exposure

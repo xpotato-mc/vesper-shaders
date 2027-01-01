@@ -304,7 +304,7 @@ void main() {
         }
 #endif
         // Biome tint only. No animated atlas color or alpha on any water face.
-        float inside=isEyeInWater==1 ? 1. : clamp(vesperImmersion,0.,1.);
+        float inside=isEyeInWater==1 ? smoothstep(0.,.8,vesperImmersion) : 0.;
         float internal=1.-smoothstep(.655,.668,cosI);
         float alpha=reflection+(1.-reflection)*absorption;
         vec3 premul=sky*reflection+body*(1.-reflection)*absorption;
@@ -312,7 +312,7 @@ void main() {
 #ifdef VESPER_WATER_DEPTH
         // Only replace the opaque background at a verified, same-pixel hit.
         // Keep scalar blending for glass, falling sheets, sky and submersion.
-        if(inside<.001 && side<.001 && !falling && depth<1. && depth>gl_FragCoord.z &&
+        if(isEyeInWater==0 && side<.001 && !falling && depth<1. && depth>gl_FragCoord.z &&
            all(equal(textureSize(colortex4,0),textureSize(depthtex1,0)))){
             vec4 bed=texelFetch(colortex4,ivec2(gl_FragCoord.xy),0);
             if(bed.a<-.99 && !any(isnan(bed.rgb)) && !any(isinf(bed.rgb))){
@@ -330,6 +330,12 @@ void main() {
         }
 #endif
 #endif
+        // During entry, blend the underside over the already rendered
+        // scene. Top-face absorption is invalid when seen from below.
+        if(isEyeInWater==1 && n.y<-.75){
+            premul=vec3(0.);
+            alpha=0.;
+        }
         float innerAlpha=mix(.06,.76,internal);
         vec3 inner=mix(vec3(.22,.53,.67),vec3(.035,.24,.33),internal)*light;
 #ifdef VESPER_WATER
@@ -378,7 +384,7 @@ void main() {
             combined+=skyMix*waterSky(skyRay,sun,world,aboveWeight/skyMix*(1.-foam)*max(n.y,0.));
         }
 #ifdef VESPER_WATER
-        if(inside<.001 && n.y>.85 && d<18. && vesperFirefly0.w+vesperFirefly1.w+vesperFirefly2.w+vesperFirefly3.w+vesperFirefly4.w>.001){
+        if(isEyeInWater==0 && n.y>.85 && d<18. && vesperFirefly0.w+vesperFirefly1.w+vesperFirefly2.w+vesperFirefly3.w+vesperFirefly4.w>.001){
             combined+=fireflyWater(relativePos,ray,fresnel)*(1.-smoothstep(12.,18.,d));
         }
 #endif

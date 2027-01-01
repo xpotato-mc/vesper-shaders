@@ -18,6 +18,7 @@ uniform ivec2 eyeBrightnessSmooth;
 uniform vec3 cameraPosition;
 uniform sampler2D shadowtex0, shadowcolor0;
 #include "/lib/beam.glsl"
+#include "/lib/immersion.glsl"
 in vec2 uv;
 
 #ifdef VESPER_SHAFT_PREFILTER
@@ -46,12 +47,8 @@ void main(){
         vec3 lightDir=normalize(mat3(gbufferModelViewInverse)*sunPosition);
         float daylight=smoothstep(-.12,.25,lightDir.y)*(1.0-.58*rainStrength);
         float sky=clamp(float(eyeBrightnessSmooth.y)/240.0,0.0,1.0);
-        vec3 transmit=exp(-vec3(.107,.043,.029)*max(0.0,d-.6));
         float up=smoothstep(-.45,1.0,dir.y);
-        vec3 haze=mix(vec3(.012,.105,.16),vec3(.12,.52,.61),up)*(.1+.9*daylight)*(.14+.86*sky);
-        haze+=vec3(.15,.18,.16)*pow(max(dot(dir,lightDir),0.0),12.0)*daylight*sky;
-        // Refraction belongs at the water interface, not across the whole scene.
-        color.rgb=mix(color.rgb,mix(haze,color.rgb,transmit),immersion);
+        color.rgb=immersedScene(color.rgb,d,up,dot(dir,lightDir),daylight,sky,immersion);
         if(isEyeInWater==1) return;
     }
 #endif

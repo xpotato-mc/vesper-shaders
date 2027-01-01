@@ -175,9 +175,19 @@ float solarVisibility(vec3 ray,vec3 sun,float rain){
     return mix(base,low,opening*smoothstep(-.02,.0,sun.y));
 }
 
+// Differential refraction compresses the apparent vertical radius near
+// the horizon. Leave conjunctions circular for the geometric eclipse mask.
+float apparentSolarDistance(vec3 ray,vec3 sun,vec3 moon){
+    float low=1.-smoothstep(.0,.085,abs(sun.y));
+    float scale=1.-.17*low*smoothstep(.018,.06,length(sun-moon));
+    vec3 delta=ray-sun;
+    delta.y/=scale;
+    return length(delta);
+}
+
 vec3 vesperDiscs(vec3 sky, vec3 ray, vec3 sun, vec3 moon, vec3 lunarEast, float displayRadius,
                  vec3 lunarNorth, float edge) {
-    float ds = length(ray - sun);
+    float ds = apparentSolarDistance(ray,sun,moon);
     float dm = length(ray - moon);
     float sunlight = 1.0 - smoothstep(vesperSunRadius - edge, vesperSunRadius + edge, ds);
     float moonMask = 1.0 - smoothstep(displayRadius - edge, displayRadius + edge, dm);

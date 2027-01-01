@@ -85,3 +85,4 @@ option.VESPER_SWELL=水面の上下動
 option.VESPER_WHITECAPS=風による白波
 option.VESPER_GLITTER=太陽のきらめき
 option.VESPER_WATER_DEPTH=水深による水の色
+option.VESPER_BACKLIGHT=逆光時の露出調整

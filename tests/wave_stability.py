@@ -156,3 +156,67 @@ with context(256,1),linked(vs,optics) as program:
     gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,256,1,0x1908,0x1401,data)
     assert min(data.raw)==255
     print('Low sun, overcast, solar chromaticity and 256 water path lengths passed')
+
+# Render the shipped underwater transfer function against the 0.3.6 baseline.
+wet = sources(2,2)[1].split('void main()')[0] + (ROOT/'lib/immersion.glsl').read_text() + """
+vec3 previous(vec3 scene,float d,float sky,float day){
+    vec3 haze=mix(vec3(.012,.105,.16),vec3(.12,.52,.61),.25)*(.1+.9*day)*(.14+.86*sky);
+    return mix(haze,scene,exp(-vec3(.107,.043,.029)*max(0.,d-.6)));
+}
+void main(){
+    vec3 s=vec3(.54,.58,.61);
+    float d=floor(gl_FragCoord.x);
+    vec3 before=previous(s,d,1.,1.);
+    vec3 after=immersedScene(s,d,.25,0.,1.,1.,1.);
+    vec3 halfWet=immersedScene(s,d,.25,0.,1.,1.,.5);
+    bool continuous=length(halfWet-mix(s,after,.5))<.0001;
+    bool dark=length(immersedScene(s,d,.25,0.,0.,1.,1.)-previous(s,d,1.,0.))<.0001 &&
+              length(immersedScene(s,d,.25,0.,1.,0.,1.)-previous(s,d,0.,1.))<.0001;
+    vec3 sun=normalize(vec3(1.,.01,0.));
+    vec3 rim=normalize(sun+vec3(0.,.00465,0.));
+    bool flatDisc=apparentSolarDistance(rim,sun,-sun)>.005 &&
+              abs(apparentSolarDistance(rim,sun,sun)-length(rim-sun))<.00001;
+    vec3 luma=vec3(.2126,.7152,.0722);
+    skyColor=vec4(dot(before,luma),dot(after,luma),continuous && dark,flatDisc);
+}
+"""
+with context(73,1),linked(vs,wet) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(73*4)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,73,1,0x1908,0x1401,data)
+    old,new,transition,disc=[data.raw[i::4] for i in range(4)]
+    assert min(transition)==min(disc)==255 and all(a<b for a,b in zip(old,new))
+    print('Sunlit water luma at 5/10/20m (0.3.6, current)',[(old[i],new[i]) for i in (5,10,20)])
+
+# Isolate exposure metering from the scene, supplying uniform 7x7 sky patches.
+meter=(ROOT/'world0/composite2.vsh').read_text().split('float exposureAtSun(){')[1].split('\n}')[0]
+fixture = sources(2,2)[1].split('void main()')[0] + """
+const mat4 gbufferProjection=mat4(1.);
+const float vesperImmersion=0.;
+vec4 meterSample(int target,vec2 q,float level){
+    return vec4(target==1 ? (gl_FragCoord.x<1. ? 1. : .5) : 1.5);
+}
+#define depthtex0 1
+#define colortex0 2
+#define textureLod meterSample
+#define sunPosition vec3(0.,0.,-1.)
+#define gbufferModelViewInverse mat4(0.,1.,0.,0., 0.,0.,1.,0., 0.,-1.,0.,0., 0.,0.,0.,1.)
+float exposureAtSun(){
+""" + meter + """
+}
+void main(){
+    vec3 clear=sunlitCloud(vec3(1.),vec3(0.),1.,1.,.9,0.,0.);
+    vec3 rim=sunlitCloud(vec3(1.),vec3(0.),.5,1.,.9,0.,0.);
+    vec3 eclipse=sunlitCloud(vec3(1.),vec3(0.),.5,1.,.9,0.,1.);
+    vec3 thick=sunlitCloud(vec3(1.),vec3(0.),0.,1.,.9,0.,0.);
+    skyColor=vec4(exposureAtSun(),clear.r==1. && thick.r==0.,rim.r>.5,eclipse.r==.5);
+}
+"""
+with context(2,1),linked(vs,fixture) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(8)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,2,1,0x1908,0x1401,data)
+    assert 225<data.raw[0]<229 and min(data.raw[1:])==255, list(data.raw)
+    print('Visible and hidden sun metering, thin and dense clouds and eclipse passed')

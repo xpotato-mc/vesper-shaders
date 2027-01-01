@@ -50,6 +50,20 @@ vec2 vesperFront(vec3 ray) {
                 dot(a,vesperHorizon2)+dot(b,vesperHorizon3))*weight;
 }
 
+// A backlit edge is bright at intermediate optical depth. Suppress
+// both clear pixels and dense cores, including during a solar eclipse.
+vec3 sunlitCloud(vec3 sky,vec3 light,float transmission,float alignment,
+                 float elevation,float rain,float eclipse){
+    float facing=clamp(alignment,0.,1.);
+    float day=smoothstep(.025,.19,elevation)*(1.-eclipse)*(1.-smoothstep(.0,.55,rain));
+    float thin=4.*transmission*(1.-transmission);
+    float rim=thin*thin*day*(.29*pow(facing,28.)+.41*pow(facing,270.));
+    vec3 tint=mix(vec3(1.,.53,.22),vec3(1.,.96,.89),smoothstep(.055,.48,elevation));
+    // Direct light through a thin veil and a softer forward scattering lobe.
+    float veil=day*thin*pow(facing,650.)*.14;
+    return light+sky*transmission+tint*rim+veil*min(sky,vec3(1.));
+}
+
 // Integrate a bounded cloud slab front to back. A second, coarser sample
 // toward the sun estimates how much light reaches each billow.
 vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
@@ -105,7 +119,10 @@ vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
         if (transmission<0.015) break;
     }
     float haze = smoothstep(0.055,0.30,ray.y);
-    vec3 result=mix(sky, light + sky * transmission, haze);
+    float alignment=dot(ray,sun);
+    // Make clouds attenuate the low sun before the horizon haze takes over.
+    haze=max(haze,smoothstep(.055,.135,ray.y)*smoothstep(.95,.999,alignment));
+    vec3 result=mix(sky,sunlitCloud(sky,light,transmission,alignment,sun.y,rain,eclipse),haze);
     if(front.y>.035 && ray.y<.4 && camera.y<bottom) {
         // Integrate a few broad, overlapping rain cells below the cloud base.
         // Sample the same drifting field as the clouds at different depths.
