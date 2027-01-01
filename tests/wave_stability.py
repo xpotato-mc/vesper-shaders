@@ -78,3 +78,36 @@ with context(256,256),linked(vs,probe) as program:
     assert sum(down)<.25*sum(up)
     assert 0<sum(swell) and max(swell)<255
     print('Downward foam transport and filtered distant swell passed')
+
+# Iris compares each state literal exactly.
+bindings = (ROOT/'block.properties').read_text().splitlines()
+for material, start in [(10000,0),(10014,8)]:
+    names = [line.split('=',1)[1].split() for line in bindings if line.startswith(f'block.{material}=')]
+    assert names == [[f'minecraft:water:level={level}' for level in range(start,start+8)]]
+
+ocean = '#version 330 compatibility\n' + water + """
+layout(location=0) out vec4 result;
+void main(){
+    vec3 p=vec3(gl_FragCoord.x*.31+8.,.8889,gl_FragCoord.y*.31);
+    vec3 wind=vec3(12.,0.,1.);
+    float height=swellOffset(p,vec3(0.),3.,wind,1.);
+    float base=swellOffset(floor(p),vec3(0.),3.,wind,1.);
+    float cap=vesperWhitecap(p.xz,3.,wind,.9,.02);
+    float calm=vesperWhitecap(p.xz,3.,vec3(0.),0.,.02);
+    vec3 sun=normalize(vec3(.4,.5,0.));
+    vec3 ray=normalize(sun+vec3(0.,0.,.03));
+    bool lit=vesperGlitter(ray,sun,0.,0.)>1.
+        && vesperGlitter(ray,sun,1.,0.)==0. && vesperGlitter(ray,sun,0.,1.)==0.;
+    result=vec4(.5+5.*height,cap,base==0. && calm==0. && abs(height)<=.0821,lit);
+}
+"""
+with context(256,256),linked(vs,ocean) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(256*256*4)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,256,256,0x1908,0x1401,data)
+    height,cap,anchors,glints=[data.raw[i::4] for i in range(4)]
+    assert min(height)<64 and max(height)>192
+    assert 0<sum(v>32 for v in cap)<len(cap)//4
+    assert min(anchors)==min(glints)==255
+    print('Water states, bounded displacement, calm/storm foam and sun occlusion passed')

@@ -30,17 +30,24 @@ in vec2 uv;
 in vec2 lightUV;
 in vec4 tint;
 in vec3 relativePos;
+in vec3 restPos;
+in float impact;
+flat in float fallTop;
 in vec3 worldNormal;
 flat in int material;
 /* RENDERTARGETS: 0 */
 layout(location=0) out vec4 result;
 
 // Use the same phase, eclipse and cloud slab as the visible sky.
-vec3 waterSky(vec3 ray,vec3 sun,vec3 surface){
+vec3 waterSky(vec3 ray,vec3 sun,vec3 surface,float glitter){
 #ifdef VESPER_SKY
     if(ray.y<=.035)return fogColor;
     vec3 moon=vesperMoon(sun,worldDay,worldTime);
     vec3 c=vesperSkyTimed(ray,sun,moon,vesperToStars(sun),rainStrength,worldDay,worldTime);
+#ifdef VESPER_GLITTER
+    c+=glitter*vesperGlitter(ray,sun,rainStrength,vesperSolarCoverage(sun,moon))
+       *mix(vec3(1.,.54,.21),vec3(1.,.96,.88),smoothstep(.05,.48,sun.y));
+#endif
 #if VESPER_CLOUD_STEPS > 0
     c=vesperClouds(c,ray,sun,vesperSolarCoverage(sun,moon),surface,frameTimeCounter,rainStrength);
 #endif
@@ -132,7 +139,7 @@ vec3 waterTrace(vec3 start,vec3 dir,vec3 env){
 #endif
 void main() {
     vec3 dx=dFdx(relativePos), dy=dFdy(relativePos);
-    vec3 face=cross(dx,dy);
+    vec3 face=cross(dFdx(restPos),dFdy(restPos));
     vec3 light=texture(lightmap,lightUV).rgb;
     float d=length(relativePos);
     if(material!=10000 && material!=10014){
@@ -171,6 +178,10 @@ void main() {
             }
 #ifdef VESPER_WATER
             float exposure=smoothstep(.55,.96,lightUV.y)*smoothstep(.94,1.,abs(n.y));
+#ifdef VESPER_WHITECAPS
+            if(isEyeInWater==0 && n.y>.94)
+                foam=exposure*vesperWhitecap(world.xz,frameTimeCounter,vesperAmbienceWind,rainStrength,footprint);
+#endif
             slope+=exposure*vesperSwell(world.xz,frameTimeCounter,incidence,footprint,
                                        vesperAmbienceWind,rainStrength);
 #endif
@@ -182,12 +193,29 @@ void main() {
                 vec2 wallUV=vec2(world.x+world.z,world.y+frameTimeCounter*2.7);
                 vec3 wall=vesperWave(wallUV,frameTimeCounter*.28);
                 wallTilt=vec3(abs(n.z)*wall.x,wall.z,abs(n.x)*wall.x)*1.35*nearGain;
-#if defined(VESPER_WATER) && defined(VESPER_FALL_FOAM)
-                foam=side*vesperFoam(world,frameTimeCounter,span)*(isEyeInWater==0 ? 1. : 0.);
+#ifdef VESPER_WATER
+#ifdef VESPER_FALL_FOAM
+                vec3 sheet=world;
+                float density=1.;
+                if(fallTop> -1000.){
+                    float drop=max(0.,fallTop-cameraPosition.y-restPos.y);
+                    // Retard the phase near the lip. Speed reaches its limit
+                    // at 16m; the saturated phase is independent of the cap.
+                    sheet.y+=.033*pow(max(0.,16.-drop),2.);
+                    density=mix(.38,1.32,smoothstep(0.,10.,drop));
+                }
+                foam=side*min(.96,density*vesperFoam(sheet,frameTimeCounter,span))*(isEyeInWater==0 ? 1. : 0.);
+#endif
 #endif
             }
             tilt=mix(tilt,wallTilt,side);
         }
+#ifdef VESPER_WATER
+        if(impact>.001 && n.y>.6 && isEyeInWater==0){
+            float churn=vesperFoam(vec3(world.x,world.z,0.),frameTimeCounter*.28,span);
+            foam=max(foam,smoothstep(.01,.86,impact)*(.36+.62*churn));
+        }
+#endif
         vec3 normal=normalize(n+tilt);
         float cosI=clamp(dot(-view,normal),0.,1.);
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(depthtex1,0));
@@ -324,7 +352,7 @@ void main() {
         vec3 combined=mix(premul,inner*innerAlpha,inside);
         if(skyMix>0.){
             if(aboveWeight>0. && transmitted>0.)skyRay=normalize(ray*aboveWeight+skyRay*transmitted);
-            combined+=skyMix*waterSky(skyRay,sun,world);
+            combined+=skyMix*waterSky(skyRay,sun,world,aboveWeight/skyMix*(1.-foam)*max(n.y,0.));
         }
 #ifdef VESPER_WATER
         if(inside<.001 && n.y>.85 && d<18. && vesperFirefly0.w+vesperFirefly1.w+vesperFirefly2.w+vesperFirefly3.w+vesperFirefly4.w>.001){

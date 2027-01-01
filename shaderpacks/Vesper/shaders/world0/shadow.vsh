@@ -7,6 +7,7 @@
 #endif
 #endif
 #include "/lib/wind.glsl"
+#include "/lib/water.glsl"
 uniform mat4 shadowModelViewInverse;
 uniform mat4 shadowModelView;
 out vec2 uv;
@@ -20,6 +21,11 @@ in vec4 at_midBlock;
 void recordBlock(vec3 p,int id){
     // Test material before computing a block coordinate for every leaf.
     // Hanging state changes motion, not the lamp's color or the fire slot.
+    if(id==10014){
+        ivec3 water=ivec3(floor(gridPos(p+at_midBlock.xyz/64.)));
+        if(insideGrid(water))imageAtomicOr(vesperGrid,blockTexel(water),fallVoxel<<blockShift(water));
+        return;
+    }
     if(id==10010)return; // vertical chain
     if(id==10013)id=10005;
     if(id==10011)id=10012;
@@ -64,6 +70,12 @@ void main() {
     vec3 p=(shadowModelViewInverse*gl_ModelViewMatrix*gl_Vertex).xyz;
 #ifdef VESPER_GRID_ACTIVE
     recordBlock(p,caster);
+#endif
+#ifdef VESPER_WATER
+#ifdef VESPER_SWELL
+    if(caster==10000 || caster==10014)
+        p.y+=swellOffset(p,cameraPosition,frameTimeCounter,vesperAmbienceWind,rainStrength);
+#endif
 #endif
     gl_Position=gl_ProjectionMatrix*shadowModelView*vec4(sway(p),1.0);
 }

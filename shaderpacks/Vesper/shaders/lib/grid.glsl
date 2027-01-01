@@ -36,3 +36,4 @@ ivec3 lampSlice(ivec3 index,int slice){
 const ivec3 soulOffset=ivec3(0,0,24);
 const ivec3 lampBase=ivec3(0,96,0);
 ivec3 columnMask(ivec2 xz){ return ivec3(72+xz.x,96,xz.y); }
+const uint fallVoxel=32u; // Independent of the low five material bits and coldVoxel.

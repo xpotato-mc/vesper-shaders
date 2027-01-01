@@ -81,3 +81,6 @@ option.VESPER_NEBULA=Nebula
 option.VESPER_FALL_FOAM=Waterfall foam
 option.VESPER_FALL_SIDES=Treat all water sides as falls
 option.VESPER_FALL_SIDES.comment=Compatibility fallback for missing fluid states. Also affects aquarium walls.
+option.VESPER_SWELL=Wave displacement
+option.VESPER_WHITECAPS=Wind-driven whitecaps
+option.VESPER_GLITTER=Sun glitter

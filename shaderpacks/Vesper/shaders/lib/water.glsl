@@ -1,7 +1,7 @@
 #ifndef VESPER_WATER_GLSL
 #define VESPER_WATER_GLSL
 
-// Three crossing wave trains. Only normals move, keeping water against shorelines.
+// Short waves perturb only the normal.
 vec3 vesperWaveBands(vec2 worldXZ, float time, vec3 gain) {
     vec3 phase = vec3(dot(worldXZ, vec2(1.47, 0.73)),
                       dot(worldXZ, vec2(-2.25, 3.14)),
@@ -27,21 +27,52 @@ vec3 vesperSurfaceWave(vec2 xz, float time, float incidence, float footprint) {
     return vesperWaveBands(xz,time,gain);
 }
 
-// Fixed world directions keep crests stationary under wind changes.
-// Fade unresolved bands by projected pixel size, including distant swell.
-vec2 vesperSwell(vec2 p,float t,float incidence,float span,vec3 wind,float rain) {
-    vec3 phase=vec3(dot(p,vec2(.161,.094)),dot(p,vec2(.295,-.217)),
-                    dot(p,vec2(-.42,.62)))-t*vec3(1.35,1.90,2.71);
-    vec3 resolved=1.-smoothstep(vec3(.55),vec3(2.8),span*vec3(.186,.366,.749));
-    vec3 slopes=cos(phase+.29*sin(phase.yzx))*resolved;
+vec3 swellPhase(vec2 p,float t){
+    return vec3(dot(p,vec2(.161,.094)),dot(p,vec2(.295,-.217)),
+                dot(p,vec2(-.42,.62)))-t*vec3(1.35,1.90,2.71);
+}
+vec3 swellGain(vec3 wind,float rain){
     float speed=length(wind.xy);
     vec2 axis=wind.xy/max(speed,.1);
     vec3 along=vec3(dot(axis,vec2(.86,.51)),dot(axis,vec2(.81,-.59)),
                     dot(axis,vec2(-.56,.83)));
     float gust=speed/(speed+5.);
-    slopes*=mix(vec3(.78),vec3(.32)+gust*(1.+along*.72),clamp(wind.z,0.,1.));
+    return mix(vec3(.78),vec3(.32)+gust*(1.+along*.72),clamp(wind.z,0.,1.))*(1.+.55*rain);
+}
+// Shared corners move together. Anchor integer bottoms and the camera.
+float swellOffset(vec3 pos,vec3 camera,float t,vec3 wind,float rain){
+    float h=fract(pos.y+fract(camera.y));
+    float mask=smoothstep(.73,.87,h)*(1.-smoothstep(.92,.985,h));
+    mask*=smoothstep(1.4,6.,length(pos))*(1.-smoothstep(80.,160.,length(pos)));
+    if(mask<=0.)return 0.;
+    vec3 phase=swellPhase(pos.xz+camera.xz,t);
+    vec3 waves=sin(phase+.29*sin(phase.yzx))*swellGain(wind,rain);
+    return -.082*mask*tanh(dot(waves,vec3(.73,.32,.11)));
+}
+float vesperWhitecap(vec2 p,float t,vec3 wind,float rain,float span){
+    float storm=max(rain,wind.z*smoothstep(3.,12.,length(wind.xy)));
+    if(storm<=.02 || span>=.75)return 0.;
+    vec3 phase=swellPhase(p,t);
+    vec3 crest=-sin(phase+.29*sin(phase.yzx));
+    float ridge=dot(crest,vec3(.56,.31,.13));
+    float detail=sin(dot(p,vec2(3.4,2.1))-t*3.9)*sin(phase.z*3.);
+    ridge+=.10*detail*(1.-smoothstep(.08,.4,span));
+    return .72*storm*smoothstep(.92-.32*storm,1.02-.13*storm,ridge)*(1.-smoothstep(.2,.75,span));
+}
+float vesperGlitter(vec3 ray,vec3 sun,float rain,float eclipse){
+    float d=1.-clamp(dot(ray,sun),0.,1.);
+    float mask=smoothstep(.035,.16,sun.y)*(1.-rain)*(1.-eclipse);
+    return mask*smoothstep(.00002,.00012,d)*(2.4*exp2(-850.*d)+.28*exp2(-135.*d));
+}
+
+// Fixed world directions keep crests stationary under wind changes.
+// Fade unresolved bands by projected pixel size, including distant swell.
+vec2 vesperSwell(vec2 p,float t,float incidence,float span,vec3 wind,float rain) {
+    vec3 phase=swellPhase(p,t);
+    vec3 resolved=1.-smoothstep(vec3(.55),vec3(2.8),span*vec3(.186,.366,.749));
+    vec3 slopes=cos(phase+.29*sin(phase.yzx))*resolved*swellGain(wind,rain);
     vec2 tilt=vec2(dot(slopes,vec3(.019,.012,-.007)),dot(slopes,vec3(.011,-.009,.010)));
-    return tilt*(.08+.92*smoothstep(.01,.32,incidence))*(1.+.55*rain);
+    return tilt*(.08+.92*smoothstep(.01,.32,incidence));
 }
 
 // Gravity transports broken filaments down the world Y axis. Do not use
