@@ -7,7 +7,7 @@ flat in int caster;
 in vec3 bedTint;
 /* RENDERTARGETS: 0,1 */
 layout(location=1) out vec4 terrain;
-const vec4 shadowcolor1ClearColor=vec4(0.);
+const vec4 shadowcolor1ClearColor=vec4(0.,0.,0.,0.);
 layout(location=0) out vec4 color;
 void main(){
     // The translucent shadow_water pass leaves this attachment untouched.
