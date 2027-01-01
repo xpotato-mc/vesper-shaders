@@ -355,3 +355,63 @@ with context(512,1),linked(vs,bank) as program:
     jump=max(abs(a-b) for a,b in zip(green,green[1:]))
     print('Bank reflection green range and max adjacent step:',min(green),max(green),jump)
     assert min(green)>42 and jump<=2
+
+# A short strip of land intersects the projected ray between sky samples.
+# Retain depth rejection for underwater surfaces and invalid SSR markers.
+shore=programText.split('float shoreHit(',1)[1].split('#ifdef VESPER_WATER',1)[0]
+testShore="""#version 330 compatibility
+const int depthtex1=0,colortex4=1;
+const mat4 gbufferProjection=mat4(1.,0.,0.,0.,0.,1.,0.,0.,0.,0.,.05,0.,0.,0.,0.,1.);
+const mat4 gbufferProjectionInverse=mat4(1.,0.,0.,0.,0.,1.,0.,0.,0.,0.,20.,0.,0.,0.,0.,1.);
+const mat4 gbufferModelView=mat4(1.),gbufferModelViewInverse=mat4(1.);
+#define textureSize(t,l) ivec2(128)
+vec4 mockScene(int id,vec2 q,float lod){
+    int mode=int(gl_FragCoord.x);
+    if(id==1)return vec4(.7,.3,.1,mode==2?1.:-1.);
+    bool land=mode!=1 && q.x>.60 && q.x<.67;
+    return vec4(land?.35:1.);
+}
+#define textureLod mockScene
+float shoreHit("""+shore+"""
+layout(location=0) out vec4 result;
+void main(){
+    vec3 shade;
+    float v=shoreHit(vec3(0.,0.,-1.),vec3(.05,gl_FragCoord.x>3.?-.08:0.,-1.),shade);
+    result=vec4(v,v*shade.r,0.,1.);
+}
+"""
+with context(4,1),linked(vs,testShore) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(16)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,4,1,0x1908,0x1401,data)
+    assert list(data.raw[::4])==[255,0,0,0],list(data.raw)
+    print('Shoreline between sky samples, open sky, invalid colour and submerged terrain passed')
+
+# Reject the vanilla suspended sprite only under water. Preserve other
+# particle colours, translucent effects and the same tint in air.
+particle=(ROOT/'world0/gbuffers_particles.fsh').read_text()
+particle=particle[particle.index('void main()'):]
+particleProbe="""#version 330 compatibility
+layout(location=0) out vec4 result;
+const float alphaTestRef=.01;
+#define texture(s,u) vec4(1.)
+void shade(){
+""" + """
+    int sampleId=int(gl_FragCoord.x);
+    int isEyeInWater=sampleId==1?0:1;
+    vec4 tint=vec4(.4,.4,178./255.,1.);
+    if(sampleId==2)tint.rgb=vec3(1.);
+    if(sampleId==3)tint.a=.5;
+""" + particle.split('void main(){',1)[1] + """
+void main(){shade();}
+"""
+with context(4,1),linked(vs,particleProbe) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('ClearColor',None,c_float,c_float,c_float,c_float)(0.,0.,0.,0.)
+    gl('Clear',None,c_uint)(0x4000)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(16)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,4,1,0x1908,0x1401,data)
+    assert list(data.raw[::4])==[0,102,255,102],list(data.raw)
+    print('Underwater mote, dry particle, white bubble and translucent effect passed')

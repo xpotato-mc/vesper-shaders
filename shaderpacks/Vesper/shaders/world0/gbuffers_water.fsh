@@ -212,6 +212,45 @@ vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
 }
 // Reproject finite geometry from the exit point, not from the eye.
 // Each depth sample updates the distance along the outgoing view-space ray.
+// A low bank hides the foot of distant objects in the camera depth buffer.
+// Probe the waterline for a real foreground edge before filling this gap.
+// Bound the fill by the angle hidden behind that edge, leaving open sea alone.
+float shoreLip(vec3 pos,vec3 outgoing,out vec3 lip){
+    lip=vec3(0.);
+    if(outgoing.y>.36 || dot(outgoing.xz,outgoing.xz)<.25)return 0.;
+    if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return 0.;
+    vec3 flatRay=normalize(vec3(outgoing.x,0.,outgoing.z));
+    vec3 start=(gbufferModelView*vec4(pos,1.)).xyz;
+    vec3 ray=mat3(gbufferModelView)*flatRay;
+    if(ray.z>=-.025)return 0.;
+    float t=1.2;
+    for(int i=0;i<7;i++){
+        vec4 clip=gbufferProjection*vec4(start+ray*t,1.);
+        if(clip.w<.01)return 0.;
+        vec2 uv=.5+.5*clip.xy/clip.w;
+        float border=max(abs(uv.x-.5),abs(uv.y-.5));
+        if(border>.498)return 0.;
+        float d=textureLod(depthtex1,uv,0.).r;
+        if(d<.999999){
+            vec4 v=gbufferProjectionInverse*vec4(uv*2.-1.,d*2.-1.,1.);
+            vec3 hit=(gbufferModelViewInverse*vec4(v.xyz/max(v.w,.00001),1.)).xyz;
+            float reach=dot(hit.xz-pos.xz,flatRay.xz);
+            if(reach<.03)return 0.;
+            float h=hit.y-pos.y;
+            if(h<.22){
+                if(h<-.18 && i<6){t=reach+.075;continue;}
+                vec4 c=textureLod(colortex4,uv,0.);
+                if(c.a>=-.99 || any(isnan(c)) || any(isinf(c)))return 0.;
+                lip=c.rgb;
+                float angle=clamp(pos.y/max(length(hit.xz),.1),.04,.36);
+                return (1.-smoothstep(angle*.44,angle,outgoing.y))*
+                       (1.-smoothstep(.18,.5,abs(h)))*(1.-smoothstep(.43,.498,border));
+            }
+        }
+        t=t*1.85+.3;
+    }
+    return 0.;
+}
 float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
     shore=vec3(0.);
     if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return 0.;
@@ -231,6 +270,7 @@ float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
         if(border>=.499)return 0.;
         float z=textureLod(depthtex1,q,0.).r;
         if(z>=.999999){
+            if(i==0 && outgoing.y>.55){travel=48.;continue;}
             if(travel<45.){lastClear=travel;travel=travel*1.85+.45;continue;}
             return 0.;
         }
@@ -488,7 +528,14 @@ void main() {
                 exitRay=normalize(exitRay-vec3(0.,.085*rim,0.));
                 vec3 shore;
                 float valid=shoreHit(relativePos,exitRay,shore);
-                skyRay=normalize(vec3(exitRay.x,max(.001,exitRay.y),exitRay.z));
+                if(valid<.999 && exitRay.y<.36){
+                    vec3 lip;
+                    float fill=shoreLip(relativePos,exitRay,lip)*(1.-valid);
+                    shore=(shore*valid+lip*fill)/max(.00001,valid+fill);
+                    valid+=fill;
+                }
+                // Match the sky just above the horizon when land is unavailable.
+                skyRay=normalize(vec3(exitRay.x,max(.086,exitRay.y),exitRay.z));
                 exitWeight=(1.-valid)*openSky;
                 through=shore*valid+body*(1.-valid)*(1.-openSky);
             }else internal=1.;
