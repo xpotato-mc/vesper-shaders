@@ -296,6 +296,8 @@ testBed='#version 330 compatibility\n'+water+"""
 #define VESPER_BED
 #define VESPER_SHADOWS
 const int shadowtex1=1,shadowcolor1=2;
+const int shadowMapResolution=512;
+const mat4 shadowModelView=mat4(1.,0.,0.,0.,0.,0.,1.,0.,0.,1.,0.,0.,0.,0.,0.,1.);
 const mat4 shadowProjection=mat4(.0625);
 const vec3 cameraPosition=vec3(0.);
 const float shadowDistance=96., frameTimeCounter=1.;

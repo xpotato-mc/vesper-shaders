@@ -148,6 +148,7 @@ vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
     vec3 delta=shadowCoord(start+dir)-origin;
     if(abs(delta.z)<1e-7)return ambient;
     float lo=0.;
+    float previousGap=-1e5;
     float unit=abs(shadowProjection[2].z)*.5;
 
     for(int i=0;i<=11;i++){
@@ -158,26 +159,52 @@ vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
         float gap=(q.z-depth)/max(unit,1e-6);
         if(i==0 && gap>0.)return ambient;
         if(gap>0.){
+            // Keep refining at steep banks. Stop on smooth beds only
+            // when both endpoints lie inside the full-confidence band.
+            float lowerGap=previousGap;
             for(int j=0;j<11;j++){
+                if(j>=5 && gap<.12 && lowerGap>-.12)break;
                 float mid=.5*(lo+hi);
                 vec3 m=origin+delta*mid;
                 float z=textureLod(shadowtex1,m.xy,0.).r;
                 if(m.z>z){hi=mid;q=m;gap=(m.z-z)/max(unit,1e-6);}
-                else lo=mid;
+                else {lo=mid;lowerGap=(m.z-z)/max(unit,1e-6);}
             }
             vec4 sampleBed=textureLod(shadowcolor1,q.xy,0.);
             float border=max(abs(q.x-.5),abs(q.y-.5));
             float confidence=(1.-smoothstep(.16,1.65,gap))*(1.-smoothstep(.42,.495,border));
             confidence*=(1.-smoothstep(shadowDistance*.63,shadowDistance*.8,length(start)))*smoothstep(.75,.99,sampleBed.a)*(1.-smoothstep(15.,25.,hi));
             vec3 hit=start+dir*hi;
+            // A vertical bank collapses to a line in the light's depth map.
+            // Estimate height above the lower ledge, then unfold the bank
+            // material along that axis instead of stretching a single texel.
+            vec2 stepUV=delta.xy/max(length(delta.xy),1e-7)/float(shadowMapResolution);
+            float low=textureLod(shadowtex1,q.xy-1.3*stepUV,0.).r;
+            float high=textureLod(shadowtex1,q.xy+1.3*stepUV,0.).r;
+            float scale=abs(shadowModelView[1].z)/max(unit,1e-6);
+            float wall=smoothstep(.48,1.35,(low-high)*scale);
+            float rise=max(0.,(low-q.z)*scale);
+            wall*=smoothstep(.0,.35,rise)*(1.-smoothstep(.45,.499,border));
+            if(wall>.001 && low<.99999){
+                float texels=.5*abs(shadowProjection[0].x)*float(shadowMapResolution);
+                float fold=.5-.5*cos(3.141593*rise);
+                vec2 bankUV=q.xy+stepUV*(1.4+.65*texels*fold);
+                if(all(lessThan(abs(bankUV-.5),vec2(.498)))){
+                    vec4 bank=textureLod(shadowcolor1,bankUV,0.);
+                    float z=textureLod(shadowtex1,bankUV,0.).r;
+                    float trust=smoothstep(.8,.99,bank.a)*(1.-smoothstep(.25,.85,abs(z-high)*scale));
+                    vec3 edge=textureLod(shadowcolor1,q.xy-1.3*stepUV,0.).rgb;
+                    sampleBed.rgb=mix(sampleBed.rgb,mix(edge,bank.rgb,.76*trust)*.86,wall);
+                }
+            }
             vec2 xz=hit.xz+cameraPosition.xz;
-            vec2 slope=vesperWave(xz,frameTimeCounter).xz;
+            vec2 slope=vesperWave(xz+vec2(.81,.42)*rise*wall,frameTimeCounter).xz;
             float glimmer=pow(clamp(.52+dot(slope,vec2(5.1,4.6)),0.,1.),3.);
             vec3 lit=sampleBed.rgb*light*(.55+.38*day+.55*day*glimmer);
             vec3 path=exp(-vec3(.153,.066,.048)*hi);
             return mix(ambient,lit,confidence*path);
         }
-        lo=hi;
+        lo=hi;previousGap=gap;
     }
 #endif
 #endif
@@ -191,8 +218,11 @@ float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
     vec3 start=(gbufferModelView*vec4(pos,1.)).xyz;
     vec3 dir=mat3(gbufferModelView)*outgoing;
     if(dir.z>=-.015)return 0.;
-    float travel=3.;
-    for(int i=0;i<4;i++){
+    // Start near the interface. A sky sample at one projected distance
+    // does not imply that the whole outgoing ray is clear.
+    float travel=1.;
+    float lastClear=0.;
+    for(int i=0;i<9;i++){
         vec3 point=start+travel*dir;
         vec4 clip=gbufferProjection*vec4(point,1.);
         if(clip.w<=.001)return 0.;
@@ -201,7 +231,7 @@ float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
         if(border>=.499)return 0.;
         float z=textureLod(depthtex1,q,0.).r;
         if(z>=.999999){
-            if(i==0){travel=48.;continue;}
+            if(travel<45.){lastClear=travel;travel=travel*1.85+.45;continue;}
             return 0.;
         }
         vec4 b=gbufferProjectionInverse*vec4(q*2.-1.,z*2.-1.,1.);
@@ -209,12 +239,17 @@ float shoreHit(vec3 pos,vec3 outgoing,out vec3 shore){
         float next=(hit.z-start.z)/dir.z;
         if(next<=.01)return 0.;
         float error=length(hit-point)/max(1.,next);
-        if(error<.004 || i==3){
-            if((gbufferModelViewInverse*vec4(hit,1.)).y<pos.y-.015)return 0.;
+        if(next<lastClear-.06 && error>.012){
+            travel=.5*(lastClear+travel);
+            continue;
+        }
+        if(error<.004 || i==8){
+            float height=(gbufferModelViewInverse*vec4(hit,1.)).y-pos.y;
+            if(height<-.24)return 0.;
             vec4 scene=textureLod(colortex4,q,0.);
             if(!(scene.a<-.99) || any(isnan(scene.rgb)) || any(isinf(scene.rgb)))return 0.;
             shore=scene.rgb;
-            return (1.-smoothstep(.44,.499,border))*(1.-smoothstep(.006,.08,error));
+            return smoothstep(-.24,-.04,height)*(1.-smoothstep(.44,.499,border))*(1.-smoothstep(.006,.08,error));
         }
         travel=next;
     }
@@ -447,9 +482,13 @@ void main() {
             if(dot(exitRay,exitRay)<.5 && internal<1.)
                 exitRay=normalize(view-normal*dot(view,normal));
             if(dot(exitRay,exitRay)>.5){
+                // Resolve the narrow land strip at grazing incidence.
+                // Limit the correction to the last few degrees of the window.
+                float rim=1.-smoothstep(.0,.37,-dot(exitRay,normal));
+                exitRay=normalize(exitRay-vec3(0.,.085*rim,0.));
                 vec3 shore;
                 float valid=shoreHit(relativePos,exitRay,shore);
-                skyRay=exitRay;
+                skyRay=normalize(vec3(exitRay.x,max(.001,exitRay.y),exitRay.z));
                 exitWeight=(1.-valid)*openSky;
                 through=shore*valid+body*(1.-valid)*(1.-openSky);
             }else internal=1.;
