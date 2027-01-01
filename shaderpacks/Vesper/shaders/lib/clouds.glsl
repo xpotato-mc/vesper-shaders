@@ -41,6 +41,8 @@ uniform vec4 vesperHorizon1;
 uniform vec4 vesperHorizon2;
 uniform vec4 vesperHorizon3;
 vec2 vesperFront(vec3 ray) {
+    if(all(equal(vesperHorizon0,vec4(0.))) && all(equal(vesperHorizon1,vec4(0.))) &&
+       all(equal(vesperHorizon2,vec4(0.))) && all(equal(vesperHorizon3,vec4(0.))))return vec2(0.);
     vec2 d = ray.xz * inversesqrt(max(dot(ray.xz,ray.xz),.0001));
     vec4 axes = vec4(d.x, (d.x+d.y)*.70710678, d.y, (d.y-d.x)*.70710678);
     vec4 a=max(axes,vec4(0.)), b=max(-axes,vec4(0.));

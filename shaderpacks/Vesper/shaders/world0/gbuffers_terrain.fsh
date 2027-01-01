@@ -31,14 +31,14 @@ uniform vec3 vesperAmbienceWind;
 #include "/lib/occlusion.glsl"
 #endif
 #include "/lib/beam.glsl"
-vec3 filteredShadow(vec3 p,vec3 n) {
+vec3 filteredShadow(vec3 coord,vec3 n) {
     // Orthographic shadow projection: transform the plane normal by the
     // inverse transpose of the diagonal projection after the view rotation.
     vec3 normal=mat3(shadowModelView)*n;
     vec2 scale=shadowProjection[2][2]/vec2(shadowProjection[0][0],shadowProjection[1][1]);
     float nz=normal.z;
     vec2 slope=-normal.xy*scale/(abs(nz)<.05 ? (nz<0. ? -.05 : .05) : nz);
-    vec3 coord=shadowCoord(p);
+
 #ifdef VESPER_SOFT
     vec3 soft=vec3(0.);
     for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
@@ -88,7 +88,7 @@ void main(){
     if(lm.y>.065 && direct>.001 && (cosine>.0 || material==10004)){
         vec3 q=shadowCoord(pos);
         if(length(pos)<shadowDistance && all(lessThan(abs(q-.5),vec3(.498)))){
-            lit=filteredShadow(pos,n);
+            lit=filteredShadow(q,n);
             if(any(greaterThan(lit,vec3(0.))))lit=lit*cloudLight(pos,sun)*smoothstep(.15,.55,lm.y);
             lit*=mix(1.,skyWeight,smoothstep(.76,1.,length(pos)/shadowDistance));
         }

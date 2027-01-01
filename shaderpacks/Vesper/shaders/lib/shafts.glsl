@@ -19,16 +19,35 @@ uniform vec3 cameraPosition;
 uniform sampler2D shadowtex0, shadowcolor0;
 #include "/lib/beam.glsl"
 #include "/lib/immersion.glsl"
-#ifndef VESPER_SHAFT_PREFILTER
 #include "/lib/hydrolight.glsl"
 #include "/lib/submerged.glsl"
-#endif
 in vec2 uv;
 
 #ifdef VESPER_SHAFT_PREFILTER
 const int colortex5Format = RGBA16F;
 #else
 uniform sampler2D colortex5;
+// Reject neighbours on the far side of a foreground edge. If no matching
+// footprint remains, the caller traces the original full-resolution ray.
+bool waterField(vec2 coord,float reach,out vec3 flux){
+    ivec2 size=textureSize(colortex5,0);
+    vec2 p=coord*vec2(size)-.5;
+    ivec2 base=ivec2(floor(p));
+    vec2 f=fract(p);
+    vec3 sum=vec3(0.);
+    float total=0.;
+    float tolerance=clamp(.018*reach,.045,.22);
+    for(int y=0;y<2;y++)for(int x=0;x<2;x++){
+        ivec2 cell=clamp(base+ivec2(x,y),ivec2(0),size-1);
+        vec4 tap=texelFetch(colortex5,cell,0);
+        vec2 w=mix(1.-f,f,vec2(x,y));
+        float weight=w.x*w.y*(1.-smoothstep(.012,tolerance,abs(tap.a-reach)));
+        sum+=tap.rgb*weight;
+        total+=weight;
+    }
+    flux=sum/max(total,.001);
+    return total>.10;
+}
 #endif
 layout(location=0) out vec4 color;
 
@@ -42,7 +61,22 @@ void main(){
     return;
 #endif
     float immersion=isEyeInWater<=1 ? clamp(vesperImmersion,0.,1.) : 0.;
-#ifndef VESPER_SHAFT_PREFILTER
+#ifdef VESPER_SHAFT_PREFILTER
+#if defined(VESPER_SUBRAYS) && defined(VESPER_SHAFTS) && defined(VESPER_SHADOWS) && VESPER_SHAFT_STEPS >= 6
+    // Reuse the otherwise idle half-size shaft field while submerged.
+    // Store ray length, not view Z, so grazing samples remain comparable.
+    if(isEyeInWater==1){
+        vec3 sunDir=normalize(mat3(gbufferModelViewInverse)*sunPosition);
+        float sky=clamp(float(eyeBrightnessSmooth.y)/240.,0.,1.);
+        float z=textureLod(depthtex0,uv,0.).r;
+        vec4 p=gbufferProjectionInverse*vec4(vec3(uv,z)*2.-1.,1.);
+        float reach=min(26.,length(p.xyz)/max(p.w,.00001));
+        vec3 dir=mat3(gbufferModelViewInverse)*normalize(p.xyz);
+        color=vec4(submergedLight(gbufferModelViewInverse[3].xyz,dir,reach,sunDir,sky),reach);
+        return;
+    }
+#endif
+#else
     if(immersion>.001 || isEyeInWater==1){
         float z=texture(depthtex0,uv).r;
         vec4 p=gbufferProjectionInverse*vec4(vec3(uv,z)*2.0-1.0,1.0);
@@ -60,7 +94,16 @@ void main(){
             if(depth>0.)color.rgb*=depthTint(depth,immersion);
 #endif
 #ifdef VESPER_SUBRAYS
+#if defined(VESPER_SHAFTS) && defined(VESPER_SHADOWS) && VESPER_SHAFT_STEPS >= 6
+            if(lightDir.y>.025 && sky>.05 && rainStrength<1. && d>.12){
+                vec3 flux;
+                if(!waterField(uv,min(26.,d),flux))
+                    flux=submergedLight(eye,dir,d,lightDir,sky);
+                color.rgb+=immersion*flux;
+            }
+#else
             color.rgb+=immersion*submergedLight(eye,dir,d,lightDir,sky);
+#endif
 #endif
 #ifdef VESPER_MOTES
             float light=max(daylight*sky,float(eyeBrightnessSmooth.x)/300.);

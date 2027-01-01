@@ -88,6 +88,9 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,boo
     confidence=0.;
 #ifdef VESPER_WATER_SSR
     if(any(notEqual(textureSize(colortex4,0),textureSize(depthtex1,0))))return env;
+    // Project a line once; each trial only changes its scalar parameter.
+    vec4 clipStart=gbufferProjection*vec4(start,1.);
+    vec4 clipStep=gbufferProjection*vec4(dir,0.);
     float lo=0.;
     for(int i=1;i<=18;i++){
         if(cave && i>7)break;
@@ -95,7 +98,7 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,boo
         // March once per coarse step. Enter the dependent bisection loop
         // only after crossing the scene depth.
         vec3 probe=start+hi*dir;
-        vec4 projected=gbufferProjection*vec4(probe,1.);
+        vec4 projected=clipStart+hi*clipStep;
         if(projected.w<=.01)return env;
         vec2 hit=.5+.5*projected.xy/projected.w;
         if(any(greaterThan(abs(hit-.5),vec2(.499))))return env;
@@ -109,7 +112,7 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,boo
         for(int j=0;j<4;j++){
             float t=(hi+lo)*.5;
             vec3 p=start+t*dir;
-            vec4 clip=gbufferProjection*vec4(p,1.);
+            vec4 clip=clipStart+t*clipStep;
             if(clip.w<=.01)return env;
             vec2 q=.5+.5*clip.xy/clip.w;
             if(any(greaterThan(abs(q-.5),vec2(.499))))return env;
