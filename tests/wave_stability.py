@@ -358,7 +358,7 @@ with context(512,1),linked(vs,bank) as program:
 
 # A short strip of land intersects the projected ray between sky samples.
 # Retain depth rejection for underwater surfaces and invalid SSR markers.
-shore=programText.split('float shoreHit(',1)[1].split('#ifdef VESPER_WATER',1)[0]
+shore=programText.split('float shoreLip(',1)[1].split('#ifdef VESPER_WATER',1)[0]
 testShore="""#version 330 compatibility
 const int depthtex1=0,colortex4=1;
 const mat4 gbufferProjection=mat4(1.,0.,0.,0.,0.,1.,0.,0.,0.,0.,.05,0.,0.,0.,0.,1.);
@@ -372,12 +372,13 @@ vec4 mockScene(int id,vec2 q,float lod){
     return vec4(land?.35:1.);
 }
 #define textureLod mockScene
-float shoreHit("""+shore+"""
+float shoreLip("""+shore+"""
 layout(location=0) out vec4 result;
 void main(){
     vec3 shade;
     float v=shoreHit(vec3(0.,0.,-1.),vec3(.05,gl_FragCoord.x>3.?-.08:0.,-1.),shade);
-    result=vec4(v,v*shade.r,0.,1.);
+    float lip=shoreLip(vec3(0.,.2,-1.),vec3(.1,gl_FragCoord.x>3.?.5:0.,-1.),shade);
+    result=vec4(v,v*shade.r,lip,1.);
 }
 """
 with context(4,1),linked(vs,testShore) as program:
@@ -386,6 +387,7 @@ with context(4,1),linked(vs,testShore) as program:
     data=create_string_buffer(16)
     gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,4,1,0x1908,0x1401,data)
     assert list(data.raw[::4])==[255,0,0,0],list(data.raw)
+    assert list(data.raw[2::4])==[255,0,0,0],list(data.raw)
     print('Shoreline between sky samples, open sky, invalid colour and submerged terrain passed')
 
 # Reject the vanilla suspended sprite only under water. Preserve other
@@ -397,7 +399,6 @@ layout(location=0) out vec4 result;
 const float alphaTestRef=.01;
 #define texture(s,u) vec4(1.)
 void shade(){
-""" + """
     int sampleId=int(gl_FragCoord.x);
     int isEyeInWater=sampleId==1?0:1;
     vec4 tint=vec4(.4,.4,178./255.,1.);
