@@ -17,6 +17,10 @@ flat out int caster;
 #ifdef VESPER_GRID_ACTIVE
 in vec4 at_midBlock;
 #include "/lib/grid.glsl"
+#ifdef VESPER_BED
+#define VESPER_SHORE_WRITE
+#include "/lib/shore.glsl"
+#endif
 
 void recordBlock(vec3 p,int id){
     // Test material before computing a block coordinate for every leaf.
@@ -71,6 +75,9 @@ void main() {
     vec3 p=(shadowModelViewInverse*gl_ModelViewMatrix*gl_Vertex).xyz;
 #ifdef VESPER_GRID_ACTIVE
     recordBlock(p,caster);
+#ifdef VESPER_BED
+    cacheShore(p,caster,uv);
+#endif
 #endif
 #ifdef VESPER_WATER
 #ifdef VESPER_SWELL

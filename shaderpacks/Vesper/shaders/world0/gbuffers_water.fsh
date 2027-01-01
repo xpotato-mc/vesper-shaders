@@ -1,4 +1,7 @@
 #version 330 compatibility
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : require
+#endif
 #include "/lib/water.glsl"
 
 #include "/lib/options.glsl"
@@ -27,6 +30,10 @@ uniform float frameTimeCounter;
 uniform int isEyeInWater;
 uniform vec3 fogColor;
 uniform float far;
+#if defined(IRIS_FEATURE_CUSTOM_IMAGES) && defined(VESPER_LOCAL_SHADOWS) && defined(VESPER_BED)
+#define VESPER_NEAR_SHORE
+#include "/lib/shore.glsl"
+#endif
 
 in vec2 uv;
 in vec2 lightUV;
@@ -144,6 +151,18 @@ vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
 #ifdef VESPER_BED
 #ifdef VESPER_SHADOWS
     if(dir.y>=-.035 || length(start)>shadowDistance*.8)return ambient;
+#ifdef VESPER_NEAR_SHORE
+    vec3 localBed;
+    float localTravel;
+    float localWeight=nearShore(start,dir,localBed,localTravel);
+    if(localWeight>.999){
+        vec3 contact=start+dir*localTravel+cameraPosition;
+        vec2 tilt=vesperWave(contact.xz+vec2(.81,.42)*contact.y,frameTimeCounter).xz;
+        float sparkle=pow(clamp(.52+dot(tilt,vec2(5.1,4.6)),0.,1.),3.);
+        vec3 lit=localBed*light*(.55+.38*day+.55*day*sparkle);
+        return mix(ambient,lit,exp(-vec3(.153,.066,.048)*localTravel));
+    }
+#endif
     vec3 origin=shadowCoord(start);
     vec3 delta=shadowCoord(start+dir)-origin;
     if(abs(delta.z)<1e-7)return ambient;
@@ -528,6 +547,16 @@ void main() {
                 exitRay=normalize(exitRay-vec3(0.,.085*rim,0.));
                 vec3 shore;
                 float valid=shoreHit(relativePos,exitRay,shore);
+#ifdef VESPER_NEAR_SHORE
+                if(exitRay.y<.46){
+                    vec3 materialColor;
+                    float distanceToLand;
+                    float confidence=nearShore(relativePos,exitRay,materialColor,distanceToLand);
+                    float weight=confidence*(1.-smoothstep(.3,.46,exitRay.y))*(1.-valid);
+                    shore=(shore*valid+materialColor*light*weight)/max(.00001,valid+weight);
+                    valid+=weight;
+                }
+#endif
                 if(valid<.999 && exitRay.y<.36){
                     vec3 lip;
                     float fill=shoreLip(relativePos,exitRay,lip)*(1.-valid);
