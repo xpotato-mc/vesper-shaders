@@ -1,3 +1,7 @@
+#ifndef VESPER_SUBMERGED
+#define VESPER_SUBMERGED
+#include "/lib/hydrolight.glsl"
+// cloudLight is supplied by beam.glsl in the shaft pass.
 // Trace only to the first visible surface. Shadow maps distinguish a sunlit
 // water interface from a solid roof, stained glass, and dry surroundings.
 vec3 submergedLight(vec3 eye,vec3 ray,float distanceToHit,vec3 sun,float sky){
@@ -9,6 +13,7 @@ vec3 submergedLight(vec3 eye,vec3 ray,float distanceToHit,vec3 sun,float sky){
     int count=min(8,max(3,VESPER_SHAFT_STEPS-2));
     float stride=reach/float(count);
     vec2 slope=bentSun(sun);
+    float pathFactor=sqrt(1.+dot(slope,slope));
     float flux=0.;
     for(int i=0;i<count;i++){
         float travel=(float(i)+.5)*stride;
@@ -18,7 +23,7 @@ vec3 submergedLight(vec3 eye,vec3 ray,float distanceToHit,vec3 sun,float sky){
         vec2 source=pos.xz+cameraPosition.xz+slope*depth;
         vec3 phase=swellPhase(source,frameTimeCounter);
         float bands=.5+.5*sin(phase.z*2.2+1.7*sin(phase.x)+.83*sin(phase.y));
-        flux+=bands*bands*exp(-.083*depth-.064*travel);
+        flux+=bands*bands*exp(-.083*depth*pathFactor-.064*travel);
     }
     float facing=max(0.,dot(ray,normalize(vec3(slope.x,1.,slope.y))));
     float phase=.26+.74*pow(facing,6.);
@@ -56,3 +61,4 @@ float suspendedMatter(vec3 origin,vec3 dir,float limit,float t){
     vec3 p=origin+vec3(.2,.5,.8);
     return suspendedLayer(p,dir,limit,t)+suspendedLayer(p.yzx,dir.yzx,limit,t)+suspendedLayer(p.zxy,dir.zxy,limit,t);
 }
+#endif

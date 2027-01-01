@@ -222,8 +222,7 @@ with context(2,1),linked(vs,fixture) as program:
     print('Visible and hidden sun metering, thin and dense clouds and eclipse passed')
 
 # Sample the actual interface and submerged optics at multiple angles.
-from check_sky import expand
-sub = expand((ROOT/'lib/submerged.glsl').read_text())
+sub = (ROOT/'lib/submerged.glsl').read_text().replace('#include "/lib/hydrolight.glsl"','')
 probe = '#version 330 compatibility\n'+water+(ROOT/'lib/immersion.glsl').read_text()+sub+"""
 layout(location=0) out vec4 result;
 void main(){

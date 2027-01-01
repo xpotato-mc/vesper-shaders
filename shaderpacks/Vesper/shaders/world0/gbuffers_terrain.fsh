@@ -124,9 +124,10 @@ void main(){
     if(day>.01 && lm.y>.08 && cosine>.0 && length(pos)<min(64.,shadowDistance*.78)){
         float depth=surfaceDepth(pos+n*.04);
         if(depth>0. && depth<24.){
-            vec2 source=pos.xz+cameraPosition.xz+bentSun(sun)*depth;
+            vec2 slope=bentSun(sun);
+            vec2 source=pos.xz+cameraPosition.xz+slope*depth;
             float fade=day*cosine*smoothstep(.05,.84,lm.y)*(1.-smoothstep(23.,54.,length(pos)));
-            fade*=cloudLight(pos,sun)*exp(-.108*depth)*(1.-smoothstep(16.,24.,depth));
+            fade*=cloudLight(pos,sun)*exp(-.108*depth*sqrt(1.+dot(slope,slope)))*(1.-smoothstep(16.,24.,depth));
             float focus=focusedWater(source,frameTimeCounter,depth,vesperAmbienceWind,rainStrength);
             light+=vec3(.41,.58,.57)*fade*focus;
         }
