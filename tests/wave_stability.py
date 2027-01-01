@@ -111,3 +111,22 @@ with context(256,256),linked(vs,ocean) as program:
     assert 0<sum(v>32 for v in cap)<len(cap)//4
     assert min(anchors)==min(glints)==255
     print('Water states, bounded displacement, calm/storm foam and sun occlusion passed')
+
+# Pool turbulence should change in place and average out at distance.
+pool = '#version 330 compatibility\n' + water + """
+layout(location=0) out vec4 result;
+void main(){
+    vec2 p=gl_FragCoord.xy*.042;
+    result=vec4(vesperChurn(p,.3,.02),vesperChurn(p,.7,.02),
+                vesperChurn(p,.3,.45),vesperChurn(p,.7,.45));
+}
+"""
+with context(128,128),linked(vs,pool) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(128*128*4)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,128,128,0x1908,0x1401,data)
+    a,b,c,d=[data.raw[i::4] for i in range(4)]
+    assert 0<min(a)<max(a)<255 and sum(abs(x-y) for x,y in zip(a,b))>len(a)*8
+    assert c==d and len(set(c))==1
+    print('Impact foam animation and distance filtering passed')

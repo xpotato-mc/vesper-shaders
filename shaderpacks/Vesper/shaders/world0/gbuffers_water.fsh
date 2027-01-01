@@ -212,7 +212,7 @@ void main() {
         }
 #ifdef VESPER_WATER
         if(impact>.001 && n.y>.6 && isEyeInWater==0){
-            float churn=vesperFoam(vec3(world.x,world.z,0.),frameTimeCounter*.28,span);
+            float churn=vesperChurn(world.xz,frameTimeCounter,span);
             foam=max(foam,smoothstep(.01,.86,impact)*(.36+.62*churn));
         }
 #endif

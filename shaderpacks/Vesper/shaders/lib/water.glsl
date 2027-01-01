@@ -75,6 +75,16 @@ vec2 vesperSwell(vec2 p,float t,float incidence,float span,vec3 wind,float rain)
     return tilt*(.08+.92*smoothstep(.01,.32,incidence));
 }
 
+// Standing, intersecting ripples in the impact zone. No net drift along
+// either world axis. Remove the finer band before the coarse one.
+float vesperChurn(vec2 p,float t,float span){
+    vec3 r=vec3(dot(p,vec2(4.3,3.7)),dot(p,vec2(-5.1,2.3)),dot(p,vec2(2.6,-7.4)));
+    vec3 phase=r+1.2*sin(r.yzx+vec3(.7,1.1,.9)*t);
+    float coarse=dot(cos(phase),sin(t*vec3(3.2,4.1,3.7)))*.115;
+    float fine=sin(phase.x*2.4+phase.z)*cos(phase.y*2.8)*sin(6.2*t);
+    return .55+(coarse+.16*fine*(1.-smoothstep(.035,.13,span)))*(1.-smoothstep(.12,.38,span));
+}
+
 // Gravity transports broken filaments down the world Y axis. Do not use
 // the camera-facing normal for the horizontal coordinate (back face flips).
 float vesperFoam(vec3 p,float t,float span) {
