@@ -6,38 +6,44 @@
 
 Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作った Iris シェーダーです。同じ建物でも、灯りのついた部屋には家具が浮かび、隣の空き部屋は暗いまま。雨の夜には、色ガラス越しの灯りが運河の水面を染めます。
 
-正式版 [0.3.6](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.6) では、Weather と Ambience の風に連動する草や葉の揺れを強めました。木の葉には細かな揺れも加えています。岩壁や洞窟では、影の隙間や手前の地形を確認して光芒の漏れを抑えます。
+正式版 [0.4.0](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.4.0) では、風によるうねり、波頭の白波、滝を流れ落ちる泡を追加しました。浅瀬では水底に集まる光が波に合わせて動き、潜ると深さや周囲の明るさに応じて景色の色が変わります。
 
-0.3.6 では、NeoForge 版の [Weather 0.1.6](https://github.com/xpotato-mc/principia-weather/releases/tag/v0.1.6) と [Ambience 0.2.1](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1) を併用すると、地平線近くの雲の厚みと雲の下に広がる雨域の濃淡が方角ごとに変化します。雲の描画を有効にしてください。地上の降水は従来どおりです。連携MODがない環境では通常の空を描画します。
+## 水面と水中
+
+水面下で真上を向くと、屈折した空と、その周囲に映る水底が見えます。斜め上を向いたときに岸の近くの幹も見たい場合は、画質を「高画質」以上にしてください。近くの一部の立方体ブロックを使って、直接見えない部分を補います。Iris のカスタム画像機能と「設置光源の遮蔽（試験）」「画面外の水底反射」が必要です。遠景や複雑な形状では、映り込みが途切れることがあります。
+
+滝の泡は落下中の水に合わせて流れます。落下水を判別できない環境向けに「すべての水側面を滝として描画」も用意しています。水槽の側面にも泡が出るため、初期設定はオフです。
+
+太陽の周囲の光と逆光時の明るさを調整しました。木や崖に遮られた光芒は、視線上の各点から太陽方向の影を調べ、遮られた区間だけを暗くします。
+
+## 風と雨の連携
+
+NeoForge 版の [Weather 0.1.6](https://github.com/xpotato-mc/principia-weather/releases/tag/v0.1.6) と [Ambience 0.2.1](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1) を併用すると、地平線近くの雲の厚みと雲の下に広がる雨域の濃淡が方角ごとに変化します。雲の描画を有効にしてください。地上の降水は従来どおりです。連携MODがない環境では通常の空を描画します。
 
 [開発ロードマップと天体の観測手順](ROADMAP.md)
 
 ## 陽炎とホタルの反射
 
-[0.3.6](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.6) と [Principia Ambience 0.2.1](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1) を併用すると、水辺のホタルが波に合わせて水面に映ります。Iris で水面描画を有効にし、Ambience の「ホタル」をオンにしてください。水中や滝の側面には反射を描きません。Vesper Particles は不要です。
+Vesper と [Principia Ambience 0.2.1](https://github.com/xpotato-mc/principia-ambience/releases/tag/v0.2.1) を併用すると、水辺のホタルが波に合わせて水面に映ります。Iris で水面描画を有効にし、Ambience の「ホタル」をオンにしてください。水中や滝の側面には反射を描きません。Vesper Particles は不要です。
 
-焚き火・松明・火ブロック・点火中の通常のかまどの上では、背景が熱気で揺らぎます。Iris でこの開発版を選び、Ambience の「設定 → Ambience → 描画 → 陽炎」をオンにしてください。専用の連携 ZIP は不要です。カメラから9ブロック以内で近い順に最大4か所が対象です。壁の向こうにある火元も4枠に含まれます。水中では歪みを止め、奥行きが急変する輪郭では歪みを抑えます。Ambience がない場合は陽炎を描きません。
-
-## 開発版 0.3.7-dev.1
-
-[シェーダーの試用版](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.7-dev.1) では、木の幹や崖の輪郭が離れた場所の光芒に重なる現象を修正しました。視線上の各点から太陽方向の影を調べ、遮られた区間だけを暗くします。パーティクルと連携MODは従来版を使えます。
+焚き火・松明・火ブロック・点火中の通常のかまどの上では、背景が熱気で揺らぎます。Iris で Vesper を選び、Ambience の「設定 → Ambience → 描画 → 陽炎」をオンにしてください。専用の連携 ZIP は不要です。カメラから9ブロック以内で近い順に最大4か所が対象です。壁の向こうにある火元も4枠に含まれます。水中では歪みを止め、奥行きが急変する輪郭では歪みを抑えます。Ambience がない場合は陽炎を描きません。
 
 ## ダウンロード
 
 | ダウンロード | 主な効果 | 導入先 |
 |---|---|---|
-| [Vesper Shaders 0.3.6](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.6/vesper-shaders-1.21.1-0.3.6.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
-| [Vesper Particles 0.3.6](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.3.6/vesper-particles-1.21.1-0.3.6.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
+| [Vesper Shaders 0.4.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.4.0/vesper-shaders-1.21.1-0.4.0.zip) | 光と影、月面の起伏、流星群・彗星・オーロラ、水面の反射 | `shaderpacks`（Iris が必要） |
+| [Vesper Particles 0.4.0](https://github.com/xpotato-mc/vesper-shaders/releases/download/v0.4.0/vesper-particles-1.21.1-0.4.0.zip) | 雨の跳ね、水しぶき、泡、しずく | `resourcepacks`（単独で使用可） |
 | [Vesper Pacing 0.1.0](https://github.com/xpotato-mc/vesper-shaders/releases/tag/pacing-v0.1.0) | フレームの表示間隔を整える | `mods`（クライアントのみ） |
 
 必要なものだけを導入できます。シェーダーとリソースパックの ZIP は展開せずに入れてください。
 
-[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.3.6) · [画質設定と天体観測](docs/sky.md)
+[シェーダーのリリースノート](https://github.com/xpotato-mc/vesper-shaders/releases/tag/v0.4.0) · [画質設定と天体観測](docs/sky.md)
 
 ### シェーダーの導入
 
 1. Minecraft 1.21.1 用の [Iris](https://irisshaders.dev/) と対応する Sodium を導入し、一度ゲームを起動します。
-2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`vesper-shaders-1.21.1-0.3.6.zip` を展開せずに `shaderpacks` に入れます。
+2. ビデオ設定から Iris のシェーダーパック画面を開き、パックフォルダーを開きます。`vesper-shaders-1.21.1-0.4.0.zip` を展開せずに `shaderpacks` に入れます。
 3. 一覧から Vesper を選んで適用します。最初は「標準」で、水辺から空を見上げてみてください。雲と水面の波が動き、夕方になると両方が橙色に染まります。
 
 ### リソースパックの導入
@@ -45,7 +51,7 @@ Vesper は Minecraft Java Edition 1.21.1 のオーバーワールド向けに作
 Vesper Particles は Minecraft Java Edition 1.21.1 の標準機能で使えます。
 
 1. 「設定」→「リソースパック」からパックフォルダーを開きます。
-2. `vesper-particles-1.21.1-0.3.6.zip` を入れ、一覧で有効にして「完了」を押します。
+2. `vesper-particles-1.21.1-0.4.0.zip` を入れ、一覧で有効にして「完了」を押します。
 
 雨が地面で跳ねる様子や、鍾乳石から落ちるしずくを見てみてください。水中では泡や浮遊物の一部を透明にして、視界を遮る粒を減らしています。粒子の生成数や動きは変わりません。
 
