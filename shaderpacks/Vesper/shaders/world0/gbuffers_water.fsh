@@ -128,7 +128,10 @@ vec3 waterHit(vec3 start,vec3 dir,vec3 env,float ripple,out float confidence,boo
         }
         if(error<100.){
             float edge=max(abs(hit.x-.5),abs(hit.y-.5));
-            float weight=(1.-smoothstep(.40,.5,edge))*(1.-smoothstep(.12,.54,error));
+            // A submerged ray leaves the viewport quickly. Crossfade before
+            // the last few screen rows so the bank does not acquire a dark seam.
+            float innerEdge=isEyeInWater==1?.32:.40;
+            float weight=(1.-smoothstep(innerEdge,.5,edge))*(1.-smoothstep(.12,.54,error));
             if(weight<=0.)return env;
             vec4 reflected=textureLod(colortex4,hit,0.);
             if(!(reflected.a<-.99) || any(isnan(reflected.rgb)) || any(isinf(reflected.rgb))) return env;
@@ -151,18 +154,6 @@ vec3 bedReflection(vec3 start,vec3 dir,vec3 ambient,vec3 light,float day){
 #ifdef VESPER_BED
 #ifdef VESPER_SHADOWS
     if(dir.y>=-.035 || length(start)>shadowDistance*.8)return ambient;
-#ifdef VESPER_NEAR_SHORE
-    vec3 localBed;
-    float localTravel;
-    float localWeight=nearShore(start,dir,localBed,localTravel);
-    if(localWeight>.999){
-        vec3 contact=start+dir*localTravel+cameraPosition;
-        vec2 tilt=vesperWave(contact.xz+vec2(.81,.42)*contact.y,frameTimeCounter).xz;
-        float sparkle=pow(clamp(.52+dot(tilt,vec2(5.1,4.6)),0.,1.),3.);
-        vec3 lit=localBed*light*(.55+.38*day+.55*day*sparkle);
-        return mix(ambient,lit,exp(-vec3(.153,.066,.048)*localTravel));
-    }
-#endif
     vec3 origin=shadowCoord(start);
     vec3 delta=shadowCoord(start+dir)-origin;
     if(abs(delta.z)<1e-7)return ambient;
@@ -548,7 +539,7 @@ void main() {
                 vec3 shore;
                 float valid=shoreHit(relativePos,exitRay,shore);
 #ifdef VESPER_NEAR_SHORE
-                if(exitRay.y<.46){
+                if(valid<.999 && exitRay.y<.46){
                     vec3 materialColor;
                     float distanceToLand;
                     float confidence=nearShore(relativePos,exitRay,materialColor,distanceToLand);

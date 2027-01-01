@@ -16,6 +16,7 @@ source="""#version 430 compatibility
 layout(local_size_x=1) in;
 layout(std430,binding=0) buffer Output {vec4 checks[];};
 #define VESPER_WATER_SSR
+const int isEyeInWater=0;
 #define textureSize(t,m) ivec2(1920,1080)
 #define textureLod(t,q,m) sampleMock(t,q)
 const int depthtex1=0,colortex4=1;

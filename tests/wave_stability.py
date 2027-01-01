@@ -416,3 +416,47 @@ with context(4,1),linked(vs,particleProbe) as program:
     gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,4,1,0x1908,0x1401,data)
     assert list(data.raw[::4])==[0,102,255,102],list(data.raw)
     print('Underwater mote, dry particle, white bubble and translucent effect passed')
+
+# Exercise the shipped block traversal at a negative camera coordinate.
+# The test bank is one block above the waterline, with a post behind it.
+cache=(ROOT/'lib/shore.glsl').read_text()
+cache=cache.replace('layout(r32ui) readonly restrict uniform uimage3D vesperShore;', '')
+shoreProbe="""#version 330 compatibility
+const vec3 cameraPosition=vec3(-2.5,67.8,-3.5);
+uvec4 faceFetch(ivec3 slot){
+    if(any(lessThan(slot,ivec3(0))) || any(greaterThanEqual(slot,ivec3(96,32,48))))return uvec4(0xffffffffu);
+    ivec3 cell=ivec3(slot.x/2,slot.yz);
+    bool top=(slot.x%2)==1;
+    bool bank=cell.z==30 && cell.y==14;
+    bool post=cell.z==34 && cell.x==24 && cell.y>=15 && cell.y<19;
+    bool bed=cell.y==9;
+    bool side=post || bank;
+    return uvec4((top?bed:side)?0x88800800u:0u);
+}
+#define imageLoad(t,s) faceFetch(s)
+#define textureLod(t,s,l) vec4(s,1.,1.)
+"""+cache+"""
+layout(location=0) out vec4 result;
+void main(){
+    int mode=int(gl_FragCoord.x);
+    vec3 p=vec3(0.,2.08,2.);
+    vec3 ray=normalize(vec3(0.,.1,1.));
+    if(mode==1)ray=vec3(0.,0.,1.);
+    if(mode==2)ray=vec3(0.,-1.,0.);
+    if(mode==3)ray=vec3(0.,0.,-1.);
+    if(mode==4)p.x=24.;
+    if(mode==5)p.z=22.;
+    vec3 rgb;float d;
+    float valid=nearShore(p,ray,rgb,d);
+    float expected=mode==0?7.5*sqrt(1.01):mode==1?3.5:4.88;
+    result=vec4(valid,abs(d-expected)<.002,rgb.b,1.);
+}
+"""
+with context(6,1),linked(vs,shoreProbe) as program:
+    gl('UseProgram',None,c_uint)(program)
+    gl('Rectf',None,c_float,c_float,c_float,c_float)(-1,-1,1,1)
+    data=create_string_buffer(24)
+    gl('ReadPixels',None,c_int,c_int,c_int,c_int,c_uint,c_uint,c_void_p)(0,0,6,1,0x1908,0x1401,data)
+    assert list(data.raw[::4])==[255]*3+[0]*3,list(data.raw)
+    assert min(data.raw[1:12:4])==255 and data.raw[10]>data.raw[2]>0,list(data.raw)
+    print('Occluded post, bank, bed, clear ray and cache boundaries passed')
