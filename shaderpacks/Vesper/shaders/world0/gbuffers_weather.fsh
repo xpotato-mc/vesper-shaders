@@ -2,6 +2,15 @@
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
 uniform int biome_precipitation;
+uniform int heightLimit;
+uniform int logicalHeightLimit;
+float vesperBase() {
+    return heightLimit==2048 && logicalHeightLimit==2048 ? 800.0 : 192.0;
+}
+float vesperRainAt(float y) {
+    return 1.0-smoothstep(vesperBase(),vesperBase()+46.0,y);
+}
+in float dropY;
 in vec2 uv;
 in vec2 lightUV;
 in vec4 tint;
@@ -10,6 +19,7 @@ layout(location=0) out vec4 result;
 
 void main() {
     vec4 drop = texture(gtexture, uv);
+    drop.a *= vesperRainAt(dropY);
     if (drop.a < 0.004) discard;
     // White flakes keep more opacity than blue streaks near a biome boundary.
     float neutral = 1.0 - smoothstep(0.025, 0.20, abs(drop.b - drop.r));

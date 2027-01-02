@@ -50,13 +50,13 @@ layout(location=0) out vec4 result;
 // Use the same phase, eclipse and cloud slab as the visible sky.
 vec3 waterSky(vec3 ray,vec3 sun,vec3 surface,float glitter){
 #ifdef VESPER_SKY
-    float visibility=solarVisibility(ray,sun,rainStrength);
+    float visibility=solarVisibility(ray,sun,(rainStrength*vesperRainAt(surface.y)));
     if(visibility<=0.)return fogColor;
     vec3 moon=vesperMoon(sun,worldDay,worldTime);
-    vec3 c=vesperSkyTimed(ray,sun,moon,vesperToStars(sun),rainStrength,worldDay,worldTime);
+    vec3 c=vesperSkyTimed(ray,sun,moon,vesperToStars(sun),(rainStrength*vesperRainAt(surface.y)),worldDay,worldTime);
 #ifdef VESPER_GLITTER
-    c+=glitter*vesperGlitter(ray,sun,rainStrength,vesperSolarCoverage(sun,moon))
-       *solarTransmission(sun.y)*(1.-smoothstep(.0,.55,rainStrength));
+    c+=glitter*vesperGlitter(ray,sun,(rainStrength*vesperRainAt(surface.y)),vesperSolarCoverage(sun,moon))
+       *solarTransmission(sun.y)*(1.-smoothstep(.0,.55,(rainStrength*vesperRainAt(surface.y))));
 #endif
 #if VESPER_CLOUD_STEPS > 0
     c=vesperClouds(c,ray,sun,vesperSolarCoverage(sun,moon),surface,frameTimeCounter,rainStrength);

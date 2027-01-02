@@ -41,8 +41,9 @@ void main() {
     mat3 toWorld = mat3(gbufferModelViewInverse);
     vec3 ray = normalize(toWorld * eye.xyz);
     vec3 sun = normalize(toWorld * sunPosition);
-    vec3 color = vesperSky(ray, sun, worldDay, worldTime, rainStrength);
-    float visible = isEyeInWater <= 1 ? solarVisibility(ray,sun,rainStrength) : 0.0;
+    float skyRain = rainStrength*vesperRainAt(cameraPosition.y);
+    vec3 color = vesperSky(ray, sun, worldDay, worldTime, skyRain);
+    float visible = isEyeInWater <= 1 ? solarVisibility(ray,sun,skyRain) : 0.0;
 #if VESPER_CLOUD_STEPS > 0
     if (visible > 0.0) {
         vec3 moon = vesperMoon(sun, worldDay, worldTime);

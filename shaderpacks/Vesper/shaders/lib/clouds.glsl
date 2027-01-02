@@ -1,3 +1,11 @@
+uniform int heightLimit;
+uniform int logicalHeightLimit;
+float vesperBase() {
+    return heightLimit==2048 && logicalHeightLimit==2048 ? 800.0 : 192.0;
+}
+float vesperRainAt(float y) {
+    return 1.0-smoothstep(vesperBase(),vesperBase()+46.0,y);
+}
 #if VESPER_CLOUD_STEPS > 0
 // Periodic lattice. The two wind components travel exactly one
 // tile per hour. Repeating the field every 3600 s avoids a
@@ -71,7 +79,7 @@ vec3 sunlitCloud(vec3 sky,vec3 light,float transmission,float alignment,
 vec3 vesperClouds(vec3 sky, vec3 ray, vec3 sun, float eclipse,
                   vec3 camera, float time, float rain) {
     if(ray.y<=.035)return sky;
-    const float bottom = 192.0;
+    float bottom = vesperBase();
     const float depth = 46.0;
     float low = max(0.0, (camera.y - bottom) / depth);
     if (low >= 1.0) return sky;

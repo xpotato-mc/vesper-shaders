@@ -63,11 +63,11 @@ vec3 solarFlux(vec3 q,float support,float openAir){
 float cloudLight(vec3 p,vec3 sun){
 #if defined(VESPER_SKY) && VESPER_CLOUD_STEPS > 0
     float y=cameraPosition.y+p.y;
-    if(y>=238. || sun.y<.055)return 1.;
-    vec2 q=(mod(cameraPosition.xz,8192.)+p.xz+max(215.-y,0.)*sun.xz/sun.y)/128.
+    float baseY=vesperBase(); if(y>=baseY+46. || sun.y<.055)return 1.;
+    vec2 q=(mod(cameraPosition.xz,8192.)+p.xz+max(baseY+23.-y,0.)*sun.xz/sun.y)/128.
          -vec2(64.,-64.)*(frameTimeCounter/3600.);
     float cloud=smoothstep(.48,.66,vesperCloudBody(q)+.24*rainStrength);
-    return 1.-.82*cloud*smoothstep(.055,.30,sun.y)*(1.-smoothstep(192.,238.,y));
+    return 1.-.82*cloud*smoothstep(.055,.30,sun.y)*(1.-smoothstep(baseY,baseY+46.,y));
 #else
     return 1.;
 #endif
