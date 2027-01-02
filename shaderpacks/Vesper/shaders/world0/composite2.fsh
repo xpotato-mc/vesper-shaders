@@ -2,6 +2,7 @@
 #include "/lib/options.glsl"
 uniform sampler2D colortex0;
 #include "/lib/heat.glsl"
+#include "/lib/inversion.glsl"
 in vec2 uv;
 /* RENDERTARGETS: 0 */
 layout(location=0) out vec4 color;
@@ -17,7 +18,7 @@ void main(){
 #endif
     vec2 sourceUV=heatCoord(uv);
     color=textureLod(colortex0,sourceUV,0.);
-    vec3 c=max(color.rgb,vec3(0.));
+    vec3 c=inversionSky(max(color.rgb,vec3(0.)),sourceUV);
 #ifdef VESPER_BLOOM
     vec2 size=vec2(textureSize(colortex0,0));
     vec2 texel=vec2(size.y/1080.)/size;
