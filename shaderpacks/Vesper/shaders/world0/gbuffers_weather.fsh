@@ -10,6 +10,7 @@ float vesperBase() {
 float vesperRainAt(float y) {
     return 1.0-smoothstep(vesperBase(),vesperBase()+46.0,y);
 }
+uniform vec3 cameraPosition;
 in float dropY;
 in vec2 uv;
 in vec2 lightUV;
@@ -19,7 +20,7 @@ layout(location=0) out vec4 result;
 
 void main() {
     vec4 drop = texture(gtexture, uv);
-    drop.a *= vesperRainAt(dropY);
+    drop.a *= vesperRainAt(dropY) * vesperRainAt(cameraPosition.y);
     if (drop.a < 0.004) discard;
     // White flakes keep more opacity than blue streaks near a biome boundary.
     float neutral = 1.0 - smoothstep(0.025, 0.20, abs(drop.b - drop.r));
